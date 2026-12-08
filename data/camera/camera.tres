@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CameraData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/camera_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+distance = 4.5
+follow_height = 1.5
+follow_speed = 12.0
+mouse_sensitivity = 0.003
+stick_speed = 2.5
+pitch_min_degrees = -60.0
+pitch_max_degrees = 35.0
+lock_on_range = 18.0
+lock_on_break_range = 24.0
+lock_on_max_angle_degrees = 50.0
+lock_on_distance_weight = 1.5
+lock_on_turn_speed = 10.0
+lock_on_pitch_degrees = -15.0

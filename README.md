@@ -12,6 +12,11 @@ Third-person action RPG (working title), built with Godot 4.6 and GDScript.
     godot --headless --import
     godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://test -gexit
 
+## Trying the combat foundation
+
+Run `scenes/dev/combat_sandbox.tscn` from the editor (F6). The interfaces
+other systems build on are described in `docs/combat-foundation.md`.
+
 ## Layout
 
 - `scenes/`  scenes, kept small and composed
