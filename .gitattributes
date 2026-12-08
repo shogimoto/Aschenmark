@@ -1,0 +1,35 @@
+# Normalize line endings for text files
+* text=auto eol=lf
+
+# Binary game assets live under assets/ and are stored in Git LFS.
+# Patterns are scoped to assets/ on purpose so vendored addons (e.g. GUT's
+# fonts and images under addons/) stay regular Git files.
+
+# 3D models
+assets/**/*.glb filter=lfs diff=lfs merge=lfs -text
+assets/**/*.gltf filter=lfs diff=lfs merge=lfs -text
+assets/**/*.bin filter=lfs diff=lfs merge=lfs -text
+assets/**/*.fbx filter=lfs diff=lfs merge=lfs -text
+assets/**/*.blend filter=lfs diff=lfs merge=lfs -text
+assets/**/*.obj filter=lfs diff=lfs merge=lfs -text
+
+# Textures and images
+assets/**/*.png filter=lfs diff=lfs merge=lfs -text
+assets/**/*.jpg filter=lfs diff=lfs merge=lfs -text
+assets/**/*.jpeg filter=lfs diff=lfs merge=lfs -text
+assets/**/*.webp filter=lfs diff=lfs merge=lfs -text
+assets/**/*.tga filter=lfs diff=lfs merge=lfs -text
+assets/**/*.exr filter=lfs diff=lfs merge=lfs -text
+assets/**/*.hdr filter=lfs diff=lfs merge=lfs -text
+assets/**/*.psd filter=lfs diff=lfs merge=lfs -text
+
+# Audio
+assets/**/*.wav filter=lfs diff=lfs merge=lfs -text
+assets/**/*.ogg filter=lfs diff=lfs merge=lfs -text
+assets/**/*.mp3 filter=lfs diff=lfs merge=lfs -text
+assets/**/*.flac filter=lfs diff=lfs merge=lfs -text
+
+# Fonts and video
+assets/**/*.ttf filter=lfs diff=lfs merge=lfs -text
+assets/**/*.otf filter=lfs diff=lfs merge=lfs -text
+assets/**/*.ogv filter=lfs diff=lfs merge=lfs -text

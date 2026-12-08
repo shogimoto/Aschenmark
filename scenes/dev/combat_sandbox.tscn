@@ -1,0 +1,95 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://scripts/dev/combat_sandbox.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/camera/camera_rig.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/dev/training_dummy.tscn" id="4"]
+[ext_resource type="Script" path="res://scripts/player/player_input.gd" id="5"]
+[ext_resource type="Resource" path="res://data/dev/dummy_swing.tres" id="6"]
+
+[sub_resource type="StandardMaterial3D" id="floor_material"]
+albedo_color = Color(0.25, 0.27, 0.3, 1)
+
+[sub_resource type="StandardMaterial3D" id="wall_material"]
+albedo_color = Color(0.45, 0.42, 0.38, 1)
+
+[sub_resource type="BoxShape3D" id="floor_shape"]
+size = Vector3(60, 1, 60)
+
+[sub_resource type="BoxMesh" id="floor_mesh"]
+material = SubResource("floor_material")
+size = Vector3(60, 1, 60)
+
+[sub_resource type="BoxShape3D" id="wall_shape"]
+size = Vector3(4, 3, 0.5)
+
+[sub_resource type="BoxMesh" id="wall_mesh"]
+material = SubResource("wall_material")
+size = Vector3(4, 3, 0.5)
+
+[sub_resource type="Environment" id="environment"]
+background_mode = 1
+background_color = Color(0.12, 0.13, 0.15, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.6, 0.62, 0.68, 1)
+ambient_light_energy = 0.6
+
+[node name="CombatSandbox" type="Node3D"]
+script = ExtResource("1")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("environment")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 0, 10, 0)
+shadow_enabled = true
+
+[node name="PlaceholderFloor" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="PlaceholderFloor"]
+shape = SubResource("floor_shape")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="PlaceholderFloor"]
+mesh = SubResource("floor_mesh")
+
+[node name="PlaceholderWall" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 1.5, -4)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="PlaceholderWall"]
+shape = SubResource("wall_shape")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="PlaceholderWall"]
+mesh = SubResource("wall_mesh")
+
+[node name="Player" parent="." instance=ExtResource("2")]
+
+[node name="CameraRig" parent="." node_paths=PackedStringArray("follow_target") instance=ExtResource("3")]
+follow_target = NodePath("../Player")
+
+[node name="PlayerInput" type="Node" parent="." node_paths=PackedStringArray("player", "camera_rig")]
+script = ExtResource("5")
+player = NodePath("../Player")
+camera_rig = NodePath("../CameraRig")
+
+[node name="DummyLeft" parent="." instance=ExtResource("4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, -6)
+
+[node name="DummyRight" parent="." instance=ExtResource("4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, -6)
+
+[node name="DummyBehindWall" parent="." instance=ExtResource("4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0, -7)
+
+[node name="DummyStriker" parent="." instance=ExtResource("4")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, -10)
+attack = ExtResource("6")
+
+[node name="DebugOverlay" type="CanvasLayer" parent="."]
+
+[node name="DebugLabel" type="Label" parent="DebugOverlay"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 600.0
+offset_bottom = 260.0
+text = "debug"
