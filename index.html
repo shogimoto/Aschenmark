@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aschenmark – Kampfprototyp</title>
-<meta name="claude:search" content="Aschenmark Kampfprototyp: ein spielbares Third-Person-Action-RPG-Fundament im Browser mit einfachen 3D-Formen. Man läuft, sprintet, rollt mit Unverwundbarkeitsfenster, schlägt leicht und schwer zu, erfasst Ziele mit der Kamera und übt an Trainingspuppen und kämpft gegen patrouillierende Gegner, die einen bemerken, verfolgen und mit angekündigten Hieben angreifen. Rastfeuer dienen als Checkpoints, besiegte Gegner geben Asche, die beim Tod liegen bleibt und einmal zurückgeholt werden kann, dazu Heiltränke mit Ladungen. Düstere Arena, Ausdauer- und Haltungsleisten, Steuerung mit Tastatur und Maus oder Gamepad. Soulslike combat sandbox.">
+<meta name="claude:search" content="Aschenmark: ein spielbares Third-Person-Action-RPG im Browser mit einfachen 3D-Formen. Man erkundet das offene Gebiet Die Aschenmark mit Ruinendorf, Nebenwegen, Inschriften und Fundstücken, sucht den Schlüssel und steigt in den Dungeon Die Schlackenkehle hinab bis vor das Glutportal. Kampf mit Ausdauer, Ausweichrolle, Zielerfassung und Haltungsleisten gegen angekündigte Hiebe, Rastfeuer als Checkpoints, Asche als Währung, die beim Tod liegen bleibt. Düstere Aschelandschaft, Steuerung mit Tastatur und Maus oder Gamepad. Soulslike.">
 <style>
   html, body { margin: 0; height: 100%; background: #0b0a0c; overflow: hidden; color: #d8d2c4;
     font-family: Georgia, "Times New Roman", serif; user-select: none; -webkit-user-select: none; }
@@ -39,7 +39,7 @@
   .pop.crit { color: #ffd766; font-size: 22px; }
   .pop.note { color: #c9a45c; letter-spacing: .15em; text-transform: uppercase; font-size: 14px; }
   #death { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(20,0,0,0);
-    font-size: clamp(28px, 6vw, 64px); letter-spacing: .3em; color: #8e2a22; opacity: 0; transition: opacity 1s, background 1s; }
+    font-size: clamp(22px, 4.2vw, 48px); letter-spacing: .2em; color: #8e2a22; text-align: center; opacity: 0; transition: opacity 1s, background 1s; }
   #death.on { opacity: 1; background: rgba(8,0,0,.55); }
   #death { flex-direction: column; z-index: 2; }
   #deathSub { font-size: clamp(13px, 1.6vw, 18px); letter-spacing: .12em; color: #b9b2a2; margin-top: 18px; white-space: pre-line; text-align: center; line-height: 1.7; }
@@ -57,6 +57,17 @@
   #prompt.blocked { color: #9a9486; }
   #banner { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font-size: clamp(18px, 3vw, 30px); letter-spacing: .25em;
     text-transform: uppercase; color: #c9a45c; text-shadow: 0 2px 8px #000; opacity: 0; z-index: 2; }
+  #banner.place { font-size: clamp(26px, 5vw, 54px); color: #d8d2c4; }
+  #bannerSub { font-size: clamp(12px, 1.4vw, 16px); letter-spacing: .08em; text-transform: none; color: #b9b2a2; margin-top: 12px; }
+  #msg { position: absolute; left: 50%; bottom: 26%; transform: translateX(-50%); width: min(560px, 80vw); text-align: center;
+    background: rgba(0,0,0,.72); border: 1px solid rgba(216,210,196,.3); padding: 14px 22px; display: none; z-index: 2; }
+  #msgTitle { color: #c9a45c; letter-spacing: .15em; text-transform: uppercase; font-size: 13px; margin-bottom: 6px; }
+  #msgBody { font-size: 16px; line-height: 1.55; white-space: pre-line; font-style: italic; }
+  #inv { position: absolute; left: 28px; bottom: 24px; width: min(400px, 80vw); max-height: 60vh; overflow: auto; background: rgba(0,0,0,.78);
+    border: 1px solid rgba(216,210,196,.3); padding: 12px 18px; display: none; z-index: 2; }
+  #inv h2 { margin: 0 0 8px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: #c9a45c; font-weight: normal; }
+  #inv dt { color: #d8d2c4; margin-top: 8px; }
+  #inv dd { margin: 2px 0 0; color: #9a9486; font-size: 13px; line-height: 1.45; font-style: italic; }
   #overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
     background: rgba(6,5,7,.82); cursor: pointer; text-align: center; padding: 24px; }
   #overlay h1 { font-weight: normal; letter-spacing: .35em; font-size: clamp(30px, 7vw, 72px); margin: 0 0 8px; color: #d8d2c4; }
@@ -86,8 +97,9 @@
       <tr><td>Rechte Maus</td><td>Schwerer Angriff</td></tr>
       <tr><td>Q / Mausrad-Klick</td><td>Ziel erfassen / lösen</td></tr>
       <tr><td>Mausrad</td><td>Ziel wechseln</td></tr>
-      <tr><td>E</td><td>Rasten / Asche aufnehmen</td></tr>
-      <tr><td>F</td><td>Heiltrank</td></tr>
+      <tr><td>E</td><td>Rasten, aufheben, lesen, öffnen</td></tr>
+      <tr><td>F</td><td>Aschenkrug (heilen)</td></tr>
+      <tr><td>I / Tab</td><td>Fundstücke</td></tr>
       <tr><td>R</td><td>Alles zurücksetzen</td></tr>
       <tr><td>H / M</td><td>Hilfe / Ton</td></tr>
     </table>
@@ -95,8 +107,9 @@
     <table>
       <tr><td>B / Kreis</td><td>tippen: Rolle, halten: Sprint</td></tr>
       <tr><td>RB / RT</td><td>Leicht / Schwer</td></tr>
-      <tr><td>A / Kreuz</td><td>Rasten / Asche aufnehmen</td></tr>
-      <tr><td>X / Quadrat</td><td>Heiltrank</td></tr>
+      <tr><td>A / Kreuz</td><td>Rasten, aufheben, lesen, öffnen</td></tr>
+      <tr><td>X / Quadrat</td><td>Aschenkrug (heilen)</td></tr>
+      <tr><td>Select</td><td>Fundstücke</td></tr>
       <tr><td>R3</td><td>Ziel erfassen</td></tr>
       <tr><td>Rechter Stick</td><td>Kamera, Ziel wechseln</td></tr>
     </table>
@@ -106,13 +119,16 @@
   <div id="ash"><small>Asche</small><span id="ashValue">0</span></div>
   <div id="prompt"></div>
   <div id="fade"></div>
-  <div id="banner"></div>
-  <div id="death"><div>GEFALLEN</div><div id="deathSub"></div></div>
+  <div id="banner"><div id="bannerMain"></div><div id="bannerSub"></div></div>
+  <div id="msg"><div id="msgTitle"></div><div id="msgBody"></div></div>
+  <div id="inv"></div>
+  <div id="death"><div id="deathTitle"></div><div id="deathSub"></div></div>
 </div>
 
 <div id="overlay">
   <h1>ASCHENMARK</h1>
-  <p>Kampfprototyp: Bewegung, Zielerfassung, Ausdauer, Haltung, Gegner, Rastfeuer und Asche</p>
+  <p id="tagline"></p>
+  <p id="premise" style="font-size:14px;max-width:520px"></p>
   <p class="go">Klicken zum Spielen</p>
   <p style="font-size:13px">Esc gibt die Maus wieder frei. Mit Gamepad: beliebige Taste drücken.</p>
 </div>
@@ -131,7 +147,9 @@ if (typeof THREE === 'undefined') { document.getElementById('error').style.displ
      2. UTIL     – math helpers
      3. SFX      – tiny synthesized sounds
      4. INPUT    – keyboard, mouse, gamepad -> one input snapshot per frame
-     5. WORLD    – renderer, scene, arena (placeholder geometry)
+     1b. TEXTS   – every game text (lore, inscriptions, item descriptions, UI messages)
+     5. WORLD    – renderer, scene, light, ground
+     5b. LEVEL   – colliders, the open area, the dungeon, pickups, inscriptions, doors
      6. PLAYER   – state machine: move, dodge, attack, drink, rest, stagger, dead
      7. DUMMIES  – training dummies, health + posture, telegraphed swing
      8. ENEMIES  – enemy types, AI (patrol, notice, chase, attack, return)
@@ -141,7 +159,7 @@ if (typeof THREE === 'undefined') { document.getElementById('error').style.displ
     12. HUD      – bars, floating target bars, popups, prompts, death screen
     13. MAIN     – game loop, reset
 
-   Later work (boss, area) should get its own section
+   Later work (boss) should get its own section
    and its own CONFIG block rather than growing the existing ones.
    ========================================================================== */
 
@@ -181,12 +199,13 @@ const CONFIG = {
     // spawn: where the player stands after resting or dying; facingDeg: where they look.
     // The first fire is the starting checkpoint.
     fires: [
-      { name: 'Rastfeuer am Steinkreis', x: 0, z: 8.6, spawn: [0, 6.6], facingDeg: 180 },
-      { name: 'Rastfeuer hinter dem Hünen', x: 0, z: -21.6, spawn: [0, -23.1], facingDeg: 0 },
+      { name: 'Rastfeuer am Markstein', x: 0, z: 18, spawn: [0, 16], facingDeg: 180 },
+      { name: 'Rastfeuer vor der Kehle', x: -8, z: -72, spawn: [-6.2, -72], facingDeg: 90 },
     ],
   },
   camera: {
     distance: 4.5, followHeight: 1.5, followSpeed: 12,
+    wallMargin: 0.3, minDistance: 0.7, zoomOutSpeed: 6,   // (new) the camera moves in front of tall walls
     mouseSensitivity: 0.003, stickSpeed: 2.5,
     pitchMinDeg: -35, pitchMaxDeg: 60,   // elevation of the camera above the player
     lockOnRange: 18, lockOnBreakRange: 24, lockOnMaxAngleDeg: 50, lockOnDistanceWeight: 1.5,
@@ -218,7 +237,7 @@ const CONFIG = {
     corpseTime: 3.0,
     types: {
       swordsman: {
-        name: 'Aschenknecht', radius: 0.45, scale: 1.0, girth: 1.0, color: 0x5a3d3a, ash: 40,
+        radius: 0.45, scale: 1.0, girth: 1.0, color: 0x5a3d3a, ash: 40,
         weapon: { length: 1.5, width: 0.07 },
         health: { max: 90 },
         posture: { max: 45, recoveryDelay: 2.5, recoveryPerSecond: 15, breakDuration: 3.0 },
@@ -238,7 +257,7 @@ const CONFIG = {
         },
       },
       heavy: {
-        name: 'Schlackenhüne', radius: 0.65, scale: 1.3, girth: 1.5, color: 0x3d3f47, ash: 150,
+        radius: 0.65, scale: 1.3, girth: 1.5, color: 0x3d3f47, ash: 150,
         weapon: { length: 1.9, width: 0.2 },
         health: { max: 260 },
         posture: { max: 120, recoveryDelay: 3.0, recoveryPerSecond: 12, breakDuration: 3.5 },
@@ -253,19 +272,224 @@ const CONFIG = {
         },
       },
     },
-    // path: patrol waypoints [x, z]; a single point is a guard post. facingDeg: where a guard looks.
+    // path: patrol waypoints [x, z]; a single point is a guard post. facingDeg: where a guard looks
+    // (180 = north, toward -z; 90 = east).
     spawns: [
-      { type: 'swordsman', path: [[-13, 4], [-13, -6]] },
-      { type: 'swordsman', path: [[-6, -14], [6, -14]] },
-      { type: 'heavy',     path: [[0, -17.5]], facingDeg: 0 },
-      { type: 'swordsman', path: [[11, -11], [14, -16]] },
+      // Die Aschenmark
+      { type: 'swordsman', path: [[0, -1], [0, -7]] },             // first enemy, alone on the road
+      { type: 'swordsman', path: [[2, -18], [2, -28]] },           // village, along the road
+      { type: 'swordsman', path: [[9, -21.5], [-8, -21.5]] },      // village, across the road
+      { type: 'swordsman', path: [[-10, -27.5]], facingDeg: -90 }, // stands in a ruin with its back to the road
+      { type: 'swordsman', path: [[16, -36.5], [24, -31.5]] },     // east road
+      { type: 'heavy',     path: [[31, -34]], facingDeg: -90 },    // gatekeeper in front of the key
+      { type: 'swordsman', path: [[-36, -56], [-36, -40]] },       // hidden hollow in the west
+      { type: 'swordsman', path: [[38, -68], [44, -64]] },         // north-east corner
+      { type: 'swordsman', path: [[-5, -60], [5, -60]] },          // in front of the dungeon gate
+      { type: 'swordsman', path: [[3.5, -66]], facingDeg: 0 },
+      // Die Schlackenkehle
+      { type: 'swordsman', path: [[-6, -101], [6, -101]] },        // entrance hall
+      { type: 'swordsman', path: [[0, -107]], facingDeg: 0 },
+      { type: 'swordsman', path: [[-30, -102]], facingDeg: -90 },  // side chamber, back to the door
+      { type: 'heavy',     path: [[0, -136]], facingDeg: 0 },      // casting hall
+      { type: 'swordsman', path: [[-10, -140], [10, -140]] },
+      { type: 'swordsman', path: [[20, -120]], facingDeg: 180 },   // shortcut corridor
     ],
+    returnTimeout: 14,     // (new) an enemy that cannot find its way home is put back after this time
   },
   feel: { // (new) juice, all safe to tune
     hitStopLight: 0.05, hitStopHeavy: 0.10, hitStopHurt: 0.08, hitStopCrit: 0.14,
     shakeLight: 0.06, shakeHeavy: 0.16, shakeHurt: 0.28, shakeCrit: 0.22,
   },
-  world: { arenaRadius: 24 },
+  items: { // (new) effects of found items. Supported: maxStamina, flaskCharges, ashGain (share, 0.2 = +20 %)
+    secretCharm: { effect: { maxStamina: 20 } },   // decided by Ralph
+    keyDungeon: {},                                // opens the gate of the dungeon
+  },
+  // (new) Level layout. North is -z. Every position below is a first placement.
+  world: {
+    interactRange: 2.2, pickupRange: 1.8, doorRange: 3.0, messageTime: 8, messageLeaveRange: 5,
+    dungeonEdgeZ: -80.5,   // north of this line the player is in the dungeon
+    area: { x0: -52, x1: 52, z0: -80, z1: 28, cliffHeight: 9 },
+    // Ruin walls and rock ridges: [x0, z0, x1, z1, height]. Walls of 2.5 m and more block sight and camera.
+    ruins: [
+      // village, four broken houses around the road
+      [-13, -19.6, -6, -19, 2.6], [-13.6, -19.6, -13, -12, 3.2], [-13, -12.6, -9.5, -12, 1.6],
+      [13, -18, 13.6, -11, 3.0], [8.5, -18.6, 13.6, -18, 2.2], [6, -11.6, 11, -11, 1.4],
+      [-14.6, -31, -14, -24, 2.8], [-14.6, -31.6, -9, -31, 3.4], [-12, -24.6, -7, -24, 1.8],
+      [13, -31, 13.6, -24, 2.4], [6, -31.6, 13.6, -31, 3.0], [6, -31, 6.6, -27.5, 2.0],
+      // gatehouse in the east: two tower stumps and the yard behind them
+      [34, -40.6, 38, -36.5, 6], [34, -31.5, 38, -27.4, 6],
+      [38, -40.6, 50, -40, 3], [38, -28, 50, -27.4, 3], [50, -40.6, 50.6, -27.4, 3],
+    ],
+    ridges: [
+      // hidden hollow in the west; the only gap is on the east side, behind a boulder
+      [-52, -63, -29, -61, 3.6], [-52, -35, -29, -33, 3.6], [-31, -61, -29, -50, 3.6], [-31, -45.5, -29, -35, 3.6],
+    ],
+    rocks: [   // [x, z, radius]
+      [-25, -47.7, 2.2],                                    // hides the gap of the hollow
+      [-36, 16, 2.5], [-38, 21.5, 2.0], [-40.5, 13, 2.0],   // hide the ash in the south-west
+      [4.5, -24.5, 1.0],                                    // village well
+    ],
+    waymarks: [[-17, -34], [-20, -38], [-22.5, -41.5]],     // small stones that lead off the road to the west
+    dolmen: { x: -42, z: -48 },
+    roads: [[-1.2, -80, 1.2, 22], [1.2, -35.2, 46, -32.8]],
+    scatter: { seed: 7, trees: 70, rocks: 40 },             // dead trees and stones, placed away from roads and encounters
+    dummies: [{ x: -7, z: 15, attacker: false }, { x: 7, z: 15, attacker: true }],
+    gate: { x0: -2, z0: -81, x1: 2, z1: -80.2, height: 5 },             // needs the key
+    shortcut: { x0: 2, z0: -88, x1: 2.6, z1: -84, height: 4.5, openFromX: 2.6 },   // opens only from the east side
+    fogGate: { x0: -2, z0: -164.8, x1: 2, z1: -164, height: 5 },       // boss gate, sealed until the boss exists
+    dungeon: {
+      cell: 2, wallHeight: 6,
+      // floor rectangles [x0, z0, x1, z1] on the 2 m grid; walls are generated around them
+      floors: [
+        [-2, -92, 2, -80],       // entry corridor
+        [-10, -110, 10, -92],    // entrance hall
+        [-22, -104, -10, -100],  // side corridor west
+        [-34, -110, -22, -94],   // side chamber with the failed castings
+        [-2, -120, 2, -110],     // corridor
+        [-14, -144, 14, -120],   // casting hall
+        [-2, -152, 2, -144],     // corridor
+        [-8, -164, 8, -152],     // antechamber of the boss
+        [-2, -166, 2, -164],     // threshold behind the fog gate
+        [8, -160, 22, -156], [18, -156, 22, -84], [2, -88, 18, -84],   // shortcut back to the entry
+      ],
+      pillars: [[-5, -98], [5, -98], [-5, -104], [5, -104]],
+      vats: [[-8, -128, 1.8], [8, -136, 1.8]],
+      slagChannels: [[-13, -142, -11.8, -122], [11.8, -142, 13, -122]],
+      statues: [[-32.5, -96.5], [-32.5, -100], [-32.5, -103.5]],
+      fog: { color: 0x140a07, near: 7, far: 32, ambient: 0.5, sun: 0.3 },
+    },
+    fog: { color: 0x0b0a0c, near: 14, far: 46, ambient: 0.75, sun: 0.95 },
+    // Found things. item: key in LORE.items; ash: amount of ash. Taken once, they do not come back.
+    pickups: [
+      { item: 'keyDungeon', x: 46, z: -34 },
+      { item: 'secretCharm', x: -42, z: -48 },
+      { ash: 80, x: -42, z: 20 },
+      { ash: 60, x: -11.5, z: -28.8 },
+      { ash: 150, x: 45, z: -72 },
+      { ash: 300, x: -31, z: -107 },
+      { ash: 120, x: 11.5, z: -141.5 },
+    ],
+    // Inscription stones. text: place key and index in LORE.places. rotDeg 90 turns the face east-west.
+    inscriptions: [
+      { text: 'area.2', x: 2.6, z: 9 },
+      { text: 'area.0', x: -2.6, z: -10.5 },
+      { text: 'area.1', x: 2.8, z: -38 },
+      { text: 'area.3', x: -24.5, z: -43, rotDeg: 90 },
+      { text: 'dungeon.2', x: -1.4, z: -86 },
+      { text: 'dungeon.1', x: -23.2, z: -96 },
+      { text: 'dungeon.0', x: 3.5, z: -121.2 },
+    ],
+  },
+};
+
+/* ===== 1b. TEXTS ========================================================== */
+// LORE: written for the project, keys English, texts German. Enemy keys match CONFIG.enemies.types.
+const LORE = {
+  world: {
+    title: 'Aschenmark',
+    tagline: 'Das Feuer ging nicht aus. Es ging weiter.',
+    premise: 'Die Mark brannte, bis nichts mehr zu verbrennen war. Was der Brand übrig ließ, lief weiter.'
+  },
+  enemies: {
+    swordsman: {
+      name: 'Aschenknecht',
+      desc: 'Diente einem Herrn, den es nicht mehr gibt. Trägt noch den Eimer, mit dem es die Glut löschen sollte.',
+      hint: 'Schlägt zuerst ein, wenn es dich bemerkt. Langsam, aber hartnäckig.'
+    },
+    heavy: {
+      name: 'Schlackenhüne',
+      desc: 'Geschmolzen, gegossen, vergessen. Wer ihn schuf, wollte einen Torwächter. Das Tor fiel zuerst.',
+      hint: 'Seine Haltung bricht unter schweren Hieben.'
+    }
+  },
+  items: {
+    ash: {
+      name: 'Asche',
+      desc: 'Was vom Leben bleibt, wenn es verbrennt. Die Mark zahlt damit, und sie fordert damit.',
+      lostHint: 'Deine Asche liegt dort, wo du fielst. Nimm sie dir einmal zurück.'
+    },
+    healingFlask: {
+      name: 'Aschenkrug',
+      desc: 'Mit Rastfeuerglut gefüllt. Er wärmt von innen und erinnert dich daran, dass du es noch kannst.',
+      empty: 'Leer. Das nächste Rastfeuer füllt ihn.'
+    },
+    weaponStart: {
+      name: 'Rostiges Kurzschwert', // PLACEHOLDER name
+      desc: 'Von einem Namenlosen am Wegrand gelassen. Die Klinge ist stumpf, der Griff noch warm vom Vorgänger.'
+    },
+    keyDungeon: {
+      name: 'Schlüssel der Kehle', // PLACEHOLDER name
+      desc: 'Schwer wie ein Entschluss. Passt in das Tor unter der Mark, das niemand freiwillig öffnet.'
+    },
+    bossReward: {
+      name: 'Herzkohle des Glutwächters', // PLACEHOLDER name, not in the game yet
+      desc: 'Pulsiert noch. Wer sie hält, hört in der Ferne ein Feuer, das auf ihn wartet.'
+    },
+    secretCharm: {
+      name: 'Talisman des Kundschafters', // PLACEHOLDER name
+      desc: 'Wer abseits des Weges sucht, findet selten nichts. Der Talisman weiß das.'
+    }
+  },
+  bonfire: {
+    name: 'Rastfeuer',
+    desc: 'Ein Feuer, das nicht verlischt. Es rastet für dich, nicht du an ihm.',
+    activate: 'Rastfeuer entzündet',
+    rest: 'Du ruhst. Was du erschlagen hast, kehrt zurück.'
+  },
+  places: {
+    area: {
+      name: 'Die Aschenmark',
+      inscriptions: [
+        'Hier stand ein Dorf. Hier steht noch immer jemand.',
+        'Geh nicht nachts nach Osten. Das Licht dort ist nicht freundlich.',
+        'Wer Asche trägt, wird erkannt.',
+        'Unter dem Stein liegt etwas. Es ist nicht für dich. Nimm es trotzdem.'
+      ]
+    },
+    dungeon: {
+      name: 'Die Schlackenkehle',
+      inscriptions: [
+        'Die Schmiede arbeitete weiter, als die Schmiede längst fort waren.',
+        'Gegossen wurde, was nicht fiel. Es fiel doch.',
+        'Der Weg hinab ist kürzer als der Weg zurück.'
+      ]
+    },
+    bossGate: {
+      name: 'Das Glutportal',
+      inscription: 'Dahinter brennt, was die Mark verschlang. Es hat Hunger behalten.'
+    }
+  },
+  boss: { // not in the game yet
+    name: 'Der Glutwächter',
+    title: 'Hüter des ersten Brandes',
+    intro: 'Der Glutwächter',
+    background: 'Er bewachte das Feuer, das die Mark erhellen sollte. Es erhellte nur, was es verbrannte. Er blieb. Wächter bleiben.',
+    phase1: 'Noch Rüstung, noch Haltung. Er verteidigt eine Pflicht, die keiner mehr braucht.',
+    phase2: 'Die Rüstung bricht. Darunter ist kein Mann, nur Glut mit Willen.',
+    defeated: 'Das Feuer ist niemandes Feind',
+    deathHint: 'Seine Schläge sind angekündigt. Lies sie, bevor du rollst.'
+  },
+  ui: {
+    died: 'Du bist zu Asche geworden',
+    recovered: 'Asche zurückgeholt',
+    levelUp: 'Du wächst an dem, was du verloren hast'
+  }
+};
+
+// Functional UI strings that the lore file does not cover (new, plain wording).
+const TEXT = {
+  rest: 'Rasten', rested: 'Gerastet', restBlocked: 'Feinde sind aufmerksam – Rasten nicht möglich',
+  pickUp: 'Aufheben', pickUpAsh: 'Asche aufsammeln', takeAsh: 'Asche aufnehmen', read: 'Inschrift lesen',
+  inscription: 'Inschrift', found: 'Gefunden',
+  openGate: 'Tor öffnen', gateName: 'Tor der Schlackenkehle',
+  gateLocked: 'Verschlossen. Das Tor verlangt einen Schlüssel.', gateOpened: 'Der Schlüssel dreht sich schwer. Das Tor gibt nach.',
+  openDoor: 'Tür öffnen', doorName: 'Verriegelte Tür',
+  doorWrongSide: 'Lässt sich von dieser Seite nicht öffnen.', doorOpened: 'Der Riegel fällt. Der Rückweg ist frei.',
+  touchFog: 'Glutportal berühren', fogSealed: 'Das Portal bleibt verschlossen. Der Glutwächter wartet noch.',
+  ashLeft: 'Asche zurückgelassen', ashLost: 'Asche für immer verloren',
+  inventory: 'Fundstücke', inventoryHint: 'I / Tab schließt', flaskLabel: 'Aschenkrug',
+  effects: { maxStamina: n => '+' + n + ' maximale Ausdauer', flaskCharges: n => '+' + n + ' Ladung Aschenkrug', ashGain: n => '+' + Math.round(n * 100) + ' % Asche von Gegnern' },
+  crit: 'Kritischer Treffer', postureBroken: 'Haltung gebrochen', evaded: 'Ausgewichen',
 };
 
 /* ===== 2. UTIL ============================================================ */
@@ -316,7 +540,7 @@ const Sfx = {
 /* ===== 4. INPUT =========================================================== */
 // poll() returns one snapshot per frame:
 //   moveX/moveY (camera space, length <= 1), sprint, lookX/lookY (radians this frame),
-//   actions: ['dodge' | 'light' | 'heavy' | 'heal' | 'interact' | 'lock' | 'targetLeft' | 'targetRight' | 'reset' | 'help' | 'mute']
+//   actions: ['dodge' | 'light' | 'heavy' | 'heal' | 'interact' | 'inventory' | 'lock' | 'targetLeft' | 'targetRight' | 'reset' | 'help' | 'mute']
 const Input = (() => {
   const keys = new Set();
   let actions = [];
@@ -324,7 +548,7 @@ const Input = (() => {
   let pointerLocked = false;
   const pad = { prev: [], bHeld: 0, flick: 0 };
   const canvas = document.getElementById('view');
-  const KEY_ACTIONS = { Space: 'dodge', KeyQ: 'lock', KeyR: 'reset', KeyH: 'help', KeyM: 'mute', ArrowLeft: 'targetLeft', ArrowRight: 'targetRight', KeyJ: 'light', KeyK: 'heavy', KeyE: 'interact', KeyF: 'heal' };
+  const KEY_ACTIONS = { Space: 'dodge', KeyQ: 'lock', KeyR: 'reset', KeyH: 'help', KeyM: 'mute', ArrowLeft: 'targetLeft', ArrowRight: 'targetRight', KeyJ: 'light', KeyK: 'heavy', KeyE: 'interact', KeyF: 'heal', KeyI: 'inventory', Tab: 'inventory' };
 
   window.addEventListener('keydown', e => {
     if (e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Tab') e.preventDefault();
@@ -374,6 +598,7 @@ const Input = (() => {
       if (down(2)) actions.push('heal');
       if (down(11)) actions.push('lock');
       if (down(9)) actions.push('reset');
+      if (down(8)) actions.push('inventory');
       const flick = Math.abs(gp.axes[2]) > 0.7 ? Math.sign(gp.axes[2]) : 0;
       if (flick && !pad.flick) actions.push(flick > 0 ? 'targetRight' : 'targetLeft');
       pad.flick = flick;
@@ -410,13 +635,14 @@ function resize() {
 }
 window.addEventListener('resize', resize); resize();
 
-(function buildArena() {
-  scene.add(new THREE.HemisphereLight(0x6c7488, 0x1a1512, 0.75));
-  const sun = new THREE.DirectionalLight(0xffc890, 0.95);
-  sun.position.set(-12, 18, 8); sun.castShadow = true;
+const hemiLight = new THREE.HemisphereLight(0x6c7488, 0x1a1512, 0.75);
+const sun = new THREE.DirectionalLight(0xffc890, 0.95);
+(function buildLightAndGround() {
+  scene.add(hemiLight);
+  sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   const sc = sun.shadow.camera; sc.left = -28; sc.right = 28; sc.top = 28; sc.bottom = -28; sc.far = 60;
-  scene.add(sun);
+  scene.add(sun, sun.target);   // the sun follows the player, see updateLevel
 
   // Ground: ash-grey with a faint grid so movement speed is readable.
   const c = document.createElement('canvas'); c.width = c.height = 256;
@@ -429,22 +655,289 @@ window.addEventListener('resize', resize); resize();
   }
   g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2; g.strokeRect(0, 0, 256, 256);
   const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(40, 40); tex.encoding = THREE.sRGBEncoding;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(130, 130); tex.encoding = THREE.sRGBEncoding;
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(80, 48), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.set(0, 0, -70); ground.receiveShadow = true; scene.add(ground);
+})();
 
-  // Ring of standing stones marks the edge of the arena.
-  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x3a3836, roughness: 1 });
-  const R = CONFIG.world.arenaRadius + 1.5, n = 26;
-  for (let i = 0; i < n; i++) {
-    const a = i / n * Math.PI * 2, h = 2.2 + ((i * 7) % 5) * 0.7;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(1.3, h, 0.9), stoneMat);
-    m.position.set(Math.sin(a) * R, h / 2 - 0.1, Math.cos(a) * R);
-    m.rotation.set(((i * 13) % 7 - 3) * 0.03, a, ((i * 5) % 7 - 3) * 0.04);
+/* ===== 5b. LEVEL ========================================================== */
+// The open area "Die Aschenmark" and the dungeon "Die Schlackenkehle". All geometry is placeholder.
+// Collision is 2D: axis-aligned boxes (walls, doors) and circles (rocks, trees, pillars).
+const colliders = { boxes: [], circles: [] };
+function addBox(x0, z0, x1, z1, h) { const b = { x0, z0, x1, z1, on: true, tall: h >= 2.5 }; colliders.boxes.push(b); return b; }
+function addCircle(x, z, r) { colliders.circles.push({ x, z, r }); }
+
+// Push a circle (player or enemy) out of every collider. Two passes settle corners.
+function resolveCollisions(p, r) {
+  for (let pass = 0; pass < 2; pass++) {
+    for (const b of colliders.boxes) {
+      if (!b.on || p.x < b.x0 - r || p.x > b.x1 + r || p.z < b.z0 - r || p.z > b.z1 + r) continue;
+      const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1), dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
+      if (d2 >= r * r) continue;
+      if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x = cx + dx / d * r; p.z = cz + dz / d * r; }
+      else {   // centre inside the box: leave through the nearest face
+        const l = p.x - b.x0, rr = b.x1 - p.x, t = p.z - b.z0, bt = b.z1 - p.z, m = Math.min(l, rr, t, bt);
+        if (m === l) p.x = b.x0 - r; else if (m === rr) p.x = b.x1 + r; else if (m === t) p.z = b.z0 - r; else p.z = b.z1 + r;
+      }
+    }
+    for (const c of colliders.circles) {
+      const dx = p.x - c.x, dz = p.z - c.z, min = r + c.r, d2 = dx * dx + dz * dz;
+      if (d2 >= min * min || d2 < 1e-8) continue;
+      const d = Math.sqrt(d2); p.x = c.x + dx / d * min; p.z = c.z + dz / d * min;
+    }
+  }
+}
+
+// Where the segment a->b enters the box (0..1), or Infinity. margin grows the box.
+function segBoxT(ax, az, bx, bz, b, margin) {
+  let t0 = 0, t1 = 1;
+  const dx = bx - ax, dz = bz - az, x0 = b.x0 - margin, x1 = b.x1 + margin, z0 = b.z0 - margin, z1 = b.z1 + margin;
+  if (Math.abs(dx) < 1e-9) { if (ax < x0 || ax > x1) return Infinity; }
+  else { let u = (x0 - ax) / dx, v = (x1 - ax) / dx; if (u > v) { const w = u; u = v; v = w; } t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) return Infinity; }
+  if (Math.abs(dz) < 1e-9) { if (az < z0 || az > z1) return Infinity; }
+  else { let u = (z0 - az) / dz, v = (z1 - az) / dz; if (u > v) { const w = u; u = v; v = w; } t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) return Infinity; }
+  return t0;
+}
+// True if a tall wall or a closed door stands between two points. Low walls can be seen and struck over.
+function sightBlocked(a, b) {
+  for (const k of colliders.boxes) if (k.on && k.tall && segBoxT(a.x, a.z, b.x, b.z, k, 0) !== Infinity) return true;
+  return false;
+}
+// Share of the way from the camera focus to the wanted camera position that is free of tall walls.
+function cameraClearT(fx, fz, cx, cz) {
+  let t = 1;
+  for (const k of colliders.boxes) if (k.on && k.tall) t = Math.min(t, segBoxT(fx, fz, cx, cz, k, CONFIG.camera.wallMargin));
+  return t;
+}
+
+const level = { pickups: [], inscriptions: [], gate: null, shortcut: null, fogGate: null, zone: '', atmo: 0 };
+
+(function buildLevel() {
+  const W = CONFIG.world, A = W.area, D = W.dungeon;
+  let seed = W.scatter.seed;
+  const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const mats = {
+    rock: new THREE.MeshStandardMaterial({ color: 0x302e2d, roughness: 1 }),
+    ruin: new THREE.MeshStandardMaterial({ color: 0x4b4743, roughness: 1 }),
+    wood: new THREE.MeshStandardMaterial({ color: 0x1f1a17, roughness: 1 }),
+    road: new THREE.MeshStandardMaterial({ color: 0x3a3632, roughness: 1 }),
+    dwall: new THREE.MeshStandardMaterial({ color: 0x2c2523, roughness: 0.95 }),
+    dfloor: new THREE.MeshStandardMaterial({ color: 0x1d1a19, roughness: 0.9 }),
+    iron: new THREE.MeshStandardMaterial({ color: 0x3a3634, roughness: 0.6, metalness: 0.5 }),
+    slag: new THREE.MeshBasicMaterial({ color: 0xff5a1e }),
+    ember: new THREE.MeshBasicMaterial({ color: 0xff8a2a, fog: false }),
+    stele: new THREE.MeshStandardMaterial({ color: 0x55504a, roughness: 1 }),
+    glyph: new THREE.MeshBasicMaterial({ color: 0xc9a45c }),
+  };
+  const block = (x0, z0, x1, z1, h, mat, y0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, h, z1 - z0), mat);
+    m.position.set((x0 + x1) / 2, (y0 || 0) + h / 2, (z0 + z1) / 2); m.castShadow = true; m.receiveShadow = true; scene.add(m); return m;
+  };
+  const wall = (x0, z0, x1, z1, h, mat) => { addBox(x0, z0, x1, z1, h); return block(x0, z0, x1, z1, h, mat); };
+  const slab = (x0, z0, x1, z1, mat, y) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), mat);
+    m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); m.receiveShadow = true; scene.add(m); return m;
+  };
+  // One collider, drawn as uneven pieces so that a ridge does not read as a single box.
+  const rockWall = (x0, z0, x1, z1, h) => {
+    addBox(x0, z0, x1, z1, h);
+    const alongX = x1 - x0 >= z1 - z0, len = alongX ? x1 - x0 : z1 - z0, n = Math.max(1, Math.round(len / 3));
+    for (let i = 0; i < n; i++) {
+      const a = i / n, b = (i + 1) / n, hh = h * (0.8 + rnd() * 0.5);
+      if (alongX) block(lerp(x0, x1, a), z0, lerp(x0, x1, b), z1, hh, mats.rock);
+      else block(x0, lerp(z0, z1, a), x1, lerp(z0, z1, b), hh, mats.rock);
+    }
+  };
+  const boulder = (x, z, r) => {
+    addCircle(x, z, r * 0.9);
+    const m = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), mats.rock);
+    m.position.set(x, r * 0.35, z); m.scale.y = 0.75; m.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
     m.castShadow = true; m.receiveShadow = true; scene.add(m);
+  };
+  const deadTree = (x, z) => {
+    addCircle(x, z, 0.3);
+    const h = 3.5 + rnd() * 3, g = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.24, h, 6), mats.wood); trunk.position.y = h / 2; g.add(trunk);
+    for (let i = 0; i < 3; i++) {
+      const l = 0.9 + rnd() * 1.2, br = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.07, l, 5), mats.wood);
+      const a = rnd() * Math.PI * 2, y = h * (0.5 + rnd() * 0.45);
+      br.position.set(Math.sin(a) * l * 0.35, y, Math.cos(a) * l * 0.35); br.rotation.set(Math.cos(a) * 0.9, 0, -Math.sin(a) * 0.9); g.add(br);
+    }
+    g.position.set(x, 0, z); g.rotation.set((rnd() - 0.5) * 0.16, rnd() * 6, (rnd() - 0.5) * 0.16);
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(g);
+  };
+
+  // --- Die Aschenmark: cliffs all around; the north cliff has the gap of the dungeon gate.
+  const ch = A.cliffHeight, G = W.gate;
+  rockWall(A.x0 - 6, A.z0 - 2, A.x0, A.z1 + 6, ch); rockWall(A.x1, A.z0 - 2, A.x1 + 6, A.z1 + 6, ch);
+  rockWall(A.x0 - 6, A.z1, A.x1 + 6, A.z1 + 6, ch);
+  rockWall(A.x0 - 6, A.z0 - 2, G.x0, A.z0, ch); rockWall(G.x1, A.z0 - 2, A.x1 + 6, A.z0, ch);
+  for (const r of W.roads) slab(r[0], r[1], r[2], r[3], mats.road, 0.012);
+  for (const r of W.ruins) wall(r[0], r[1], r[2], r[3], r[4], mats.ruin);
+  for (const r of W.ridges) rockWall(r[0], r[1], r[2], r[3], r[4]);
+  for (const r of W.rocks) boulder(r[0], r[1], r[2]);
+  for (const m of W.waymarks) { addCircle(m[0], m[1], 0.3); const s = block(m[0] - 0.2, m[1] - 0.15, m[0] + 0.2, m[1] + 0.15, 1.1, mats.stele); s.rotation.set(0.08, rnd() * 3, 0.1); }
+  // Dolmen: two uprights and a capstone; the find lies beneath it.
+  { const d = W.dolmen;
+    for (const sx of [-1.3, 1.3]) { addCircle(d.x + sx, d.z, 0.5); block(d.x + sx - 0.35, d.z - 0.6, d.x + sx + 0.35, d.z + 0.6, 1.9, mats.rock); }
+    const cap = block(d.x - 2, d.z - 1, d.x + 2, d.z + 1, 0.5, mats.rock, 1.9); cap.rotation.z = 0.06; }
+  // Braziers on the gatehouse towers: the unfriendly light in the east.
+  for (const z of [-38.5, -29.5]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), mats.ember); e.position.set(36, 6.5, z); scene.add(e); }
+  { const l = new THREE.PointLight(0xff7a2a, 1.1, 26, 2); l.position.set(35, 5, -34); scene.add(l); }
+
+  // Dead trees and stones, scattered away from roads, patrols and everything placed by hand.
+  const keepOut = [];
+  for (const f of CONFIG.checkpoint.fires) keepOut.push([f.x, f.z], f.spawn);
+  for (const q of W.pickups.concat(W.inscriptions, W.dummies, [W.dolmen])) keepOut.push([q.x, q.z]);
+  const segs = [];
+  for (const sp of CONFIG.enemies.spawns) { const P = sp.path; if (P.length === 1) keepOut.push(P[0]); for (let i = 0; i < P.length; i++) segs.push([P[i], P[(i + 1) % P.length]]); }
+  const segDist = (x, z, a, b) => { const vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz, t = l2 ? clamp(((x - a[0]) * vx + (z - a[1]) * vz) / l2, 0, 1) : 0; return Math.hypot(x - a[0] - vx * t, z - a[1] - vz * t); };
+  const free = (x, z) => {
+    if (Math.abs(x) < 3.5) return false;                                  // main road
+    if (x > 0 && z > -39 && z < -29) return false;                        // east road
+    if (Math.abs(x) < 16 && z > -34 && z < -9) return false;              // village
+    if (x < -26 && z > -65 && z < -31) return false;                      // hollow
+    if (x > 31 && z > -43 && z < -25) return false;                       // gatehouse
+    if (keepOut.some(k => Math.hypot(x - k[0], z - k[1]) < 4.5)) return false;
+    if (segs.some(sg => segDist(x, z, sg[0], sg[1]) < 3)) return false;
+    return !colliders.circles.some(c => Math.hypot(x - c.x, z - c.z) < c.r + 2.2);
+  };
+  const scatter = (n, make) => { for (let i = 0, tries = 0; i < n && tries < n * 30; tries++) { const x = lerp(A.x0 + 2, A.x1 - 2, rnd()), z = lerp(A.z0 + 2, A.z1 - 2, rnd()); if (free(x, z)) { make(x, z); i++; } } };
+  scatter(W.scatter.rocks, (x, z) => boulder(x, z, 0.7 + rnd() * 1.3));
+  scatter(W.scatter.trees, deadTree);
+  deadTree(-47, -38); deadTree(-44.5, -58); deadTree(47, -75); deadTree(42, -76.5); deadTree(48.5, -69);
+
+  // --- Die Schlackenkehle: a floor grid; every cell next to a floor cell becomes a wall.
+  const s = D.cell;
+  let gx0 = Infinity, gx1 = -Infinity, gz0 = Infinity, gz1 = -Infinity;
+  for (const f of D.floors) { gx0 = Math.min(gx0, f[0]); gz0 = Math.min(gz0, f[1]); gx1 = Math.max(gx1, f[2]); gz1 = Math.max(gz1, f[3]); }
+  gx0 -= s; gz0 -= s; gx1 += s;   // one ring of wall cells; nothing south of the entrance (gz1)
+  const cols = Math.round((gx1 - gx0) / s), rows = Math.round((gz1 - gz0) / s);
+  const isFloor = (c, r) => {
+    if (c < 0 || r < 0 || c >= cols || r >= rows) return false;
+    const x = gx0 + (c + 0.5) * s, z = gz0 + (r + 0.5) * s;
+    return D.floors.some(f => x > f[0] && x < f[2] && z > f[1] && z < f[3]);
+  };
+  const isWall = (c, r) => { if (isFloor(c, r)) return false; for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) if (isFloor(c + dc, r + dr)) return true; return false; };
+  let open = {};   // runs of wall cells in a row, merged with equal runs in the rows before
+  for (let r = 0; r <= rows; r++) {
+    const next = {};
+    for (let c = 0; c < cols; c++) {
+      if (r === rows || !isWall(c, r)) continue;
+      let c1 = c; while (c1 + 1 < cols && isWall(c1 + 1, r)) c1++;
+      const key = c + '-' + c1; next[key] = open[key] || { c0: c, c1, r0: r }; delete open[key]; c = c1;
+    }
+    for (const k in open) { const w = open[k]; wall(gx0 + w.c0 * s, gz0 + w.r0 * s, gx0 + (w.c1 + 1) * s, gz0 + r * s, D.wallHeight, mats.dwall); }
+    open = next;
+  }
+  for (const f of D.floors) slab(f[0], f[1], f[2], f[3], mats.dfloor, 0.014);
+  for (const p of D.pillars) wall(p[0] - 0.7, p[1] - 0.7, p[0] + 0.7, p[1] + 0.7, D.wallHeight, mats.dwall);
+  for (const c of D.slagChannels) slab(c[0], c[1], c[2], c[3], mats.slag, 0.02);
+  for (const sx of [-12.4, 12.4]) { const l = new THREE.PointLight(0xff5a1e, 1.2, 24, 2); l.position.set(sx, 1.6, -132); scene.add(l); }
+  for (const v of D.vats) {
+    addCircle(v[0], v[1], v[2]);
+    const vat = new THREE.Mesh(new THREE.CylinderGeometry(v[2], v[2] * 0.85, 1.7, 14), mats.iron); vat.position.set(v[0], 0.85, v[1]); vat.castShadow = true; scene.add(vat);
+    const top = new THREE.Mesh(new THREE.CircleGeometry(v[2] * 0.88, 14), mats.slag); top.rotation.x = -Math.PI / 2; top.position.set(v[0], 1.71, v[1]); scene.add(top);
+  }
+  // Failed castings: figures of the brutes that never woke.
+  const casting = (x, z, fallen) => {
+    const g = new THREE.Group();
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.57, 1.25, 12), mats.iron); torso.position.y = 0.78;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), mats.iron); head.position.y = 1.62; g.add(torso, head);
+    g.scale.setScalar(1.3); g.position.set(x, fallen ? 0.6 : 0, z); g.rotation.set(fallen ? Math.PI / 2 : 0, fallen ? 0.7 : Math.PI / 2, 0, 'YXZ');
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(g);
+    if (!fallen) addCircle(x, z, 0.7);
+  };
+  for (const st of D.statues) casting(st[0], st[1], false);
+  casting(-27, -108, true);
+
+  // --- Doors: the gate (needs the key), the one-way shortcut door, the fog gate of the boss.
+  const door = (C, mat) => { const d = { C, box: addBox(C.x0, C.z0, C.x1, C.z1, C.height), mesh: block(C.x0, C.z0, C.x1, C.z1, C.height, mat), open: false, sink: 0,
+    pos: new THREE.Vector3((C.x0 + C.x1) / 2, 0, (C.z0 + C.z1) / 2) }; return d; };
+  level.gate = door(W.gate, mats.iron);
+  level.shortcut = door(W.shortcut, mats.iron);
+  { const C = W.fogGate, f = { C, box: addBox(C.x0, C.z0, C.x1, C.z1, C.height), pos: new THREE.Vector3((C.x0 + C.x1) / 2, 0, (C.z0 + C.z1) / 2) };
+    f.mat = new THREE.MeshBasicMaterial({ color: 0xffb070, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false, fog: false });
+    f.mesh = new THREE.Mesh(new THREE.PlaneGeometry(C.x1 - C.x0, C.height), f.mat); f.mesh.position.set(f.pos.x, C.height / 2, C.z1 - 0.05); scene.add(f.mesh);
+    const l = new THREE.PointLight(0xff9a50, 0.9, 16, 2); l.position.set(f.pos.x, 2.5, C.z1 + 1.5); scene.add(l);
+    level.fogGate = f; }
+
+  // --- Pickups: a small light above the ground. Items glow warm, ash glows pale.
+  for (const C of W.pickups) {
+    const root = new THREE.Group(), isItem = !!C.item;
+    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(isItem ? 0.2 : 0.15, 0), new THREE.MeshBasicMaterial({ color: isItem ? 0xffd070 : 0xe6dfcf, fog: false }));
+    orb.position.y = 0.55;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.38, 20), new THREE.MeshBasicMaterial({ color: isItem ? 0xffd070 : 0xb8b2a4, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.035;
+    root.add(orb, ring); root.position.set(C.x, 0, C.z); scene.add(root);
+    level.pickups.push({ C, pos: new THREE.Vector3(C.x, 0, C.z), root, orb, taken: false });
+  }
+
+  // --- Inscription stones.
+  for (const C of W.inscriptions) {
+    const g = new THREE.Group();
+    const st = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.5, 0.26), mats.stele); st.position.y = 0.75; st.castShadow = true; g.add(st);
+    for (const side of [-1, 1]) for (let i = 0; i < 3; i++) { const ln = new THREE.Mesh(new THREE.PlaneGeometry(0.6 - i * 0.1, 0.05), mats.glyph); ln.position.set(0, 1.15 - i * 0.2, side * 0.135); if (side < 0) ln.rotation.y = Math.PI; g.add(ln); }
+    g.position.set(C.x, 0, C.z); g.rotation.set(0.04, (C.rotDeg || 0) * DEG, 0.03); scene.add(g);
+    addCircle(C.x, C.z, 0.5);
+    const k = C.text.split('.'), place = LORE.places[k[0]];
+    level.inscriptions.push({ C, pos: new THREE.Vector3(C.x, 0, C.z), title: place.name, text: place.inscriptions[+k[1]] });
   }
 })();
+
+// Things the player has found, as keys of LORE.items, and what they add up to.
+const inventory = [];
+const hasItem = id => inventory.includes(id);
+const itemBonus = k => inventory.reduce((n, id) => n + ((CONFIG.items[id] && CONFIG.items[id].effect && CONFIG.items[id].effect[k]) || 0), 0);
+const maxStamina = () => CONFIG.player.stamina.max + itemBonus('maxStamina');
+const maxFlasks = () => CONFIG.flask.charges + itemBonus('flaskCharges');
+
+function showMessage(title, body, seconds) {
+  run.msg = { title, body, t: seconds || CONFIG.world.messageTime, x: player.pos.x, z: player.pos.z };
+}
+
+function takePickup(pk) {
+  pk.taken = true; pk.root.visible = false; Sfx.ash();
+  if (pk.C.ash) { gainAsh(pk.C.ash, null); Hud.popup('+' + pk.C.ash + ' ' + LORE.items.ash.name, player.pos, 2.2, 'note'); return; }
+  const id = pk.C.item, L = LORE.items[id], eff = (CONFIG.items[id] && CONFIG.items[id].effect) || {};
+  inventory.push(id);
+  if (eff.flaskCharges) player.flasks += eff.flaskCharges;
+  const lines = Object.keys(eff).map(k => TEXT.effects[k](eff[k]));
+  showMessage(TEXT.found + ': ' + L.name, L.desc + (lines.length ? '\n' + lines.join(', ') : ''));
+  Hud.refreshInventory();
+}
+
+function openDoor(d) { d.open = true; d.box.on = false; Sfx.postureBreak(); }
+
+function resetLevel() {
+  inventory.length = 0;
+  for (const pk of level.pickups) { pk.taken = false; pk.root.visible = true; }
+  for (const d of [level.gate, level.shortcut]) { d.open = false; d.box.on = true; d.sink = 0; d.mesh.position.y = d.C.height / 2; }
+  level.zone = ''; run.msg = null;
+  Hud.refreshInventory();
+}
+
+function updateLevel(dt) {
+  const W = CONFIG.world, p = player.pos;
+  // Entering a place shows its name.
+  const zone = p.z < W.dungeonEdgeZ ? 'dungeon' : 'area';
+  if (zone !== level.zone) { level.zone = zone; showBanner(LORE.places[zone].name, '', true); }
+  // Light and fog change between the open land and the dungeon.
+  level.atmo = clamp(level.atmo + (zone === 'dungeon' ? dt : -dt) / 1.5, 0, 1);
+  const k = smooth(level.atmo), F0 = W.fog, F1 = W.dungeon.fog;
+  scene.fog.color.setHex(F0.color).lerp(_fogColor.setHex(F1.color), k); scene.background.copy(scene.fog.color);
+  scene.fog.near = lerp(F0.near, F1.near, k); scene.fog.far = lerp(F0.far, F1.far, k);
+  hemiLight.intensity = lerp(F0.ambient, F1.ambient, k); sun.intensity = lerp(F0.sun, F1.sun, k);
+  sun.position.set(p.x - 12, 18, p.z + 8); sun.target.position.set(p.x, 0, p.z); sun.target.updateMatrixWorld();
+
+  for (const pk of level.pickups) if (!pk.taken) { pk.orb.rotation.y += dt * 1.8; pk.orb.position.y = 0.55 + Math.sin(run.time * 2.2 + pk.pos.x) * 0.07; }
+  for (const d of [level.gate, level.shortcut]) if (d.open && d.sink < 1) { d.sink = Math.min(1, d.sink + dt / 1.6); d.mesh.position.y = d.C.height / 2 - smooth(d.sink) * (d.C.height + 0.2); }
+  level.fogGate.mat.opacity = 0.5 + 0.15 * Math.sin(run.time * 1.7);
+  const m = run.msg;
+  if (m) { m.t -= dt; if (m.t <= 0 || Math.hypot(p.x - m.x, p.z - m.z) > W.messageLeaveRange) run.msg = null; }
+}
+const _fogColor = new THREE.Color();
 
 /* ===== 6. PLAYER ========================================================== */
 const SPAWN = (F => ({ x: F.spawn[0], z: F.spawn[1], rot: F.facingDeg * DEG }))(CONFIG.checkpoint.fires[0]);
@@ -505,8 +998,7 @@ function movePlayerBy(dx, dz) {
     const min = CONFIG.player.radius + CONFIG.checkpoint.fireRadius, ox = p.x - f.pos.x, oz = p.z - f.pos.z, dd = Math.hypot(ox, oz);
     if (dd < min && dd > 1e-4) { p.x = f.pos.x + ox / dd * min; p.z = f.pos.z + oz / dd * min; }
   }
-  const r = Math.hypot(p.x, p.z), maxR = CONFIG.world.arenaRadius;
-  if (r > maxR) { p.x *= maxR / r; p.z *= maxR / r; }
+  resolveCollisions(p, CONFIG.player.radius);
 }
 
 function startDodge(moveDir) {
@@ -532,7 +1024,7 @@ function startAttack(kind, moveDir) {
 
 // Healing flask: a slow, interruptible drink. The charge is only used when the heal lands.
 function startDrink() {
-  if (player.flasks <= 0) { Sfx.refuse(); Hud.popup('Trank leer', player.pos, 2.2, 'note'); return; }
+  if (player.flasks <= 0) { Sfx.refuse(); showMessage(LORE.items.healingFlask.name, LORE.items.healingFlask.empty, 2.5); return; }
   setPlayerState('drink'); player.drinkDone = false;
 }
 
@@ -551,7 +1043,7 @@ function updatePlayer(dt, inp) {
 
   // Stamina: regeneration starts regenDelay after the last spend.
   if (p.staminaDelay > 0) p.staminaDelay -= dt;
-  else if (p.state !== 'dead') p.stamina = Math.min(P.stamina.max, p.stamina + P.stamina.regenPerSecond * dt);
+  else if (p.state !== 'dead') p.stamina = Math.min(maxStamina(), p.stamina + P.stamina.regenPerSecond * dt);
 
   // Camera-relative move direction in world space.
   const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
@@ -810,7 +1302,7 @@ function makeEnemy(typeKey, path, facingDeg) {
   scene.add(root);
 
   const e = {
-    kind: 'enemy', type: typeKey, C: T, name: T.name, root, tilt, mat, weaponPivot, weaponMat,
+    kind: 'enemy', type: typeKey, C: T, name: LORE.enemies[typeKey].name, root, tilt, mat, weaponPivot, weaponMat,
     pos: new THREE.Vector3(), rot: 0, path, home: { x: path[0][0], z: path[0][1] },
     homeRot: (facingDeg || 0) * DEG, pivotBase: weaponPivot.position.clone(),
     lockHeight: 1.1 * T.scale, labelHeight: 1.9 * T.scale + 0.45,
@@ -824,7 +1316,7 @@ function makeEnemy(typeKey, path, facingDeg) {
     outline.visible = fill.visible = false; scene.add(outline, fill);
     e.fans[name] = { outline, fill };
   }
-  e.ui = Hud.makeFloat(T.name);
+  e.ui = Hud.makeFloat(e.name);
   resetEnemy(e);
   enemies.push(e); targets.push(e);
   return e;
@@ -849,8 +1341,7 @@ function moveEnemyBy(e, dx, dz) {
   const push = (o, min) => { const ox = p.x - o.x, oz = p.z - o.z, dd = Math.hypot(ox, oz); if (dd < min && dd > 1e-4) { p.x = o.x + ox / dd * min; p.z = o.z + oz / dd * min; } };
   for (const o of targets) if (o !== e && !o.dead) push(o.pos, e.C.radius + o.C.radius);
   if (player.state !== 'dead') push(player.pos, e.C.radius + CONFIG.player.radius);
-  const r = Math.hypot(p.x, p.z), maxR = CONFIG.world.arenaRadius;
-  if (r > maxR) { p.x *= maxR / r; p.z *= maxR / r; }
+  resolveCollisions(p, e.C.radius);
 }
 
 function enemySees(e) {
@@ -858,7 +1349,7 @@ function enemySees(e) {
   const T = e.C, dx = player.pos.x - e.pos.x, dz = player.pos.z - e.pos.z, d = Math.hypot(dx, dz);
   if (d <= T.hearRange) return true;
   if (d > T.sightRange) return false;
-  return Math.abs(angDiff(angleOf(dx, dz), e.rot)) <= T.sightAngleDeg * DEG;
+  return Math.abs(angDiff(angleOf(dx, dz), e.rot)) <= T.sightAngleDeg * DEG && !sightBlocked(e.pos, player.pos);
 }
 
 const enemyUnaware = e => e.ai === 'patrol' || e.ai === 'return';
@@ -962,6 +1453,8 @@ function enemyReturn(e, dt) {
   // Posture settles on the way home; a player close to the post is noticed again.
   if (enemySees(e) && Math.hypot(player.pos.x - e.home.x, player.pos.z - e.home.z) < T.leashRange * 0.7) { enemyNotice(e); return; }
   if (enemyWalkTo(e, wp[0], wp[1], T.patrolSpeed * CONFIG.enemies.returnSpeedFactor, dt)) { e.ai = 'patrol'; e.aiT = 0; e.waitT = T.patrolPause; }
+  // Stuck behind a wall on the way home: put back, but never in the player's view.
+  else if (e.aiT > CONFIG.enemies.returnTimeout && dist2D(e.pos, player.pos) > 30) { e.pos.set(wp[0], 0, wp[1]); e.ai = 'patrol'; e.aiT = 0; e.waitT = T.patrolPause; }
 }
 
 function enemyChase(e, dt) {
@@ -1073,7 +1566,7 @@ function resolvePlayerSwing() {
   const a = player.attack, heavy = player.attackKind === 'heavy';
   for (const d of targets) {
     if (d.dead || player.hitSet.has(d)) continue;
-    if (!inFan(player.pos, player.rot, a.reach, a.arcDeg * DEG, d.pos, d.C.radius)) continue;
+    if (!inFan(player.pos, player.rot, a.reach, a.arcDeg * DEG, d.pos, d.C.radius) || sightBlocked(player.pos, d.pos)) continue;
     player.hitSet.add(d);
     damageTarget(d, a, heavy);
   }
@@ -1087,13 +1580,13 @@ function damageTarget(d, a, heavy) {
   d.flash = 1; d.wobbleV += heavy || crit ? 5 : 2.8;
   d.wobbleDir = angDiff(angleOf(d.pos.x - player.pos.x, d.pos.z - player.pos.z), d.rot);
   Hud.popup(String(dmg), d.pos, d.labelHeight - 0.15, crit ? 'dmg crit' : 'dmg');
-  if (crit) Hud.popup('Kritischer Treffer', d.pos, d.labelHeight + 0.35, 'note');
+  if (crit) Hud.popup(TEXT.crit, d.pos, d.labelHeight + 0.35, 'note');
   Sfx.hit(heavy || crit);
   fx.hitStop = Math.max(fx.hitStop, crit ? F.hitStopCrit : heavy ? F.hitStopHeavy : F.hitStopLight);
   fx.shake = Math.max(fx.shake, crit ? F.shakeCrit : heavy ? F.shakeHeavy : F.shakeLight);
   if (d.hp <= 0) {
     d.dead = true; d.deadT = 0; d.broken = false;
-    if (d.kind === 'enemy') { enemyCancelAttack(d); d.ai = 'dead'; gainAsh(d.C.ash, d.pos); }
+    if (d.kind === 'enemy') { enemyCancelAttack(d); d.ai = 'dead'; gainAsh(Math.round(d.C.ash * (1 + itemBonus('ashGain'))), d.pos); }
     if (cam.lockTarget === d) Cam.onTargetLost();
     return;
   }
@@ -1106,7 +1599,7 @@ function damageTarget(d, a, heavy) {
     d.postureDelay = C.posture.recoveryDelay;
     if (d.posture >= C.posture.max) {
       d.broken = true; d.brokenT = C.posture.breakDuration; d.phase = 'idle'; d.phaseT = 0; brokeNow = true;
-      Hud.popup('Haltung gebrochen', d.pos, d.labelHeight + 0.35, 'note'); Sfx.postureBreak();
+      Hud.popup(TEXT.postureBroken, d.pos, d.labelHeight + 0.35, 'note'); Sfx.postureBreak();
     }
   }
   if (d.kind === 'enemy') onEnemyHit(d, crit, brokeNow);
@@ -1117,14 +1610,14 @@ function damageTarget(d, a, heavy) {
 function resolveSwingOnPlayer(src, S) {
   const p = player;
   if (p.state === 'dead') return true;
-  if (!inFan(src.pos, src.rot, S.reach, S.arcDeg * DEG, p.pos, CONFIG.player.radius)) return false;
-  if (p.invulnerable) { Hud.popup('Ausgewichen', p.pos, 2.2, 'note'); Sfx.evade(); return true; }
+  if (!inFan(src.pos, src.rot, S.reach, S.arcDeg * DEG, p.pos, CONFIG.player.radius) || sightBlocked(src.pos, p.pos)) return false;
+  if (p.invulnerable) { Hud.popup(TEXT.evaded, p.pos, 2.2, 'note'); Sfx.evade(); return true; }
   p.hp = Math.max(0, p.hp - S.damage);
   Hud.popup('-' + S.damage, p.pos, 2.2, 'dmg hurt');
   Sfx.hurt();
   fx.hitStop = Math.max(fx.hitStop, CONFIG.feel.hitStopHurt); fx.shake = Math.max(fx.shake, CONFIG.feel.shakeHurt);
   p.buffer = null;
-  if (p.hp <= 0) { setPlayerState('dead'); p.vel.set(0, 0, 0); Cam.release(); Sfx.death(); onPlayerDeath(); return true; }
+  if (p.hp <= 0) { setPlayerState('dead'); p.vel.set(0, 0, 0); Cam.release(); Sfx.death(); onPlayerDeath(src); return true; }
   setPlayerState('stagger');
   const dx = p.pos.x - src.pos.x, dz = p.pos.z - src.pos.z, dd = Math.hypot(dx, dz) || 1;
   p.vel.set(dx / dd * 6, 0, dz / dd * 6);
@@ -1142,7 +1635,8 @@ const fires = [];
 const run = {
   checkpoint: null,   // fire the player wakes at
   stain: { active: false, amount: 0, pos: new THREE.Vector3(), root: null },   // ash left at the place of death
-  wakeT: 0, banner: '', bannerT: 0, deathInfo: '', ashGainT: 0, time: 0,
+  wakeT: 0, banner: '', bannerSub: '', bannerPlace: false, bannerT: 0, deathInfo: '', ashGainT: 0, time: 0,
+  msg: null,          // message box: inscription, found item, door (see showMessage)
 };
 
 function buildFire(F) {
@@ -1163,7 +1657,7 @@ function buildFire(F) {
   const light = new THREE.PointLight(0xff8a3a, 1.2, 13, 2); light.position.y = 1.0;
   root.add(flame, core, light);
   root.position.set(F.x, 0, F.z); scene.add(root);
-  const f = { C: F, name: F.name, pos: new THREE.Vector3(F.x, 0, F.z), root, flame, core, light, seed: fires.length * 2.7 };
+  const f = { C: F, name: F.name, lit: fires.length === 0, pos: new THREE.Vector3(F.x, 0, F.z), root, flame, core, light, seed: fires.length * 2.7 };
   fires.push(f);
   return f;
 }
@@ -1186,19 +1680,19 @@ run.checkpoint = fires[0];
   run.stain.root = root; run.stain.orb = orb;
 })();
 
-function showBanner(text) { run.banner = text; run.bannerT = CONFIG.checkpoint.bannerTime; }
+function showBanner(text, sub, place) { run.banner = text; run.bannerSub = sub || ''; run.bannerPlace = !!place; run.bannerT = CONFIG.checkpoint.bannerTime * (place ? 1.5 : 1); }
 
 function gainAsh(n, pos) {
   if (!n) return;
   player.ash += n; run.ashGainT = 0.8;
-  if (pos) Hud.popup('+' + n + ' Asche', pos, 1.2, 'note');
+  if (pos) Hud.popup('+' + n + ' ' + LORE.items.ash.name, pos, 1.2, 'note');
 }
 
 const enemiesAlerted = () => enemies.some(e => !e.dead && !enemyUnaware(e));
 
 function refillPlayer() {
   const p = player;
-  p.hp = CONFIG.player.health.max; p.stamina = CONFIG.player.stamina.max; p.staminaDelay = 0; p.flasks = CONFIG.flask.charges;
+  p.hp = CONFIG.player.health.max; p.stamina = maxStamina(); p.staminaDelay = 0; p.flasks = maxFlasks();
 }
 function respawnWorld() { dummies.forEach(resetDummy); enemies.forEach(resetEnemy); cam.lockTarget = null; }
 
@@ -1215,6 +1709,12 @@ function currentInteraction() {
   const p = player, K = CONFIG.checkpoint;
   if (p.state !== 'move') return null;
   if (run.stain.active && dist2D(p.pos, run.stain.pos) <= K.ashPickupRange) return { kind: 'ash', amount: run.stain.amount };
+  const W = CONFIG.world;
+  for (const pk of level.pickups) if (!pk.taken && dist2D(p.pos, pk.pos) <= W.pickupRange) return { kind: 'pickup', pk };
+  if (!level.gate.open && dist2D(p.pos, level.gate.pos) <= W.doorRange) return { kind: 'gate', blocked: !hasItem('keyDungeon') };
+  if (!level.shortcut.open && dist2D(p.pos, level.shortcut.pos) <= W.doorRange) return { kind: 'shortcut', blocked: p.pos.x < W.shortcut.openFromX };
+  if (dist2D(p.pos, level.fogGate.pos) <= W.doorRange) return { kind: 'fog' };
+  for (const ins of level.inscriptions) if (dist2D(p.pos, ins.pos) <= W.interactRange) return { kind: 'read', ins };
   for (const f of fires) if (dist2D(p.pos, f.pos) <= K.restRange) return { kind: 'rest', fire: f, blocked: enemiesAlerted() };
   return null;
 }
@@ -1225,9 +1725,21 @@ function interact() {
   if (it.kind === 'ash') {
     const s = run.stain;
     s.active = false; s.root.visible = false;
-    gainAsh(s.amount, null); showBanner('Asche zurückgeholt'); Sfx.ash();
-    Hud.popup('+' + s.amount + ' Asche', player.pos, 2.2, 'note');
+    gainAsh(s.amount, null); showBanner(LORE.ui.recovered); Sfx.ash();
+    Hud.popup('+' + s.amount + ' ' + LORE.items.ash.name, player.pos, 2.2, 'note');
     s.amount = 0;
+  } else if (it.kind === 'pickup') {
+    takePickup(it.pk);
+  } else if (it.kind === 'gate') {
+    if (it.blocked) { Sfx.refuse(); showMessage(TEXT.gateName, TEXT.gateLocked, 4); }
+    else { openDoor(level.gate); showMessage(TEXT.gateName, TEXT.gateOpened, 4); }
+  } else if (it.kind === 'shortcut') {
+    if (it.blocked) { Sfx.refuse(); showMessage(TEXT.doorName, TEXT.doorWrongSide, 4); }
+    else { openDoor(level.shortcut); showMessage(TEXT.doorName, TEXT.doorOpened, 4); }
+  } else if (it.kind === 'fog') {
+    showMessage(LORE.places.bossGate.name, LORE.places.bossGate.inscription + '\n' + TEXT.fogSealed);
+  } else if (it.kind === 'read') {
+    showMessage(it.ins.title, '»' + it.ins.text + '«');
   } else if (it.blocked) {
     Sfx.refuse();
   } else {
@@ -1239,19 +1751,24 @@ function interact() {
 
 // Called at the midpoint of the rest, while the screen is dark.
 function completeRest() {
-  run.checkpoint = player.restFire;
+  const f = player.restFire, first = !f.lit;
+  run.checkpoint = f; f.lit = true;
   refillPlayer(); respawnWorld();
-  showBanner('Gerastet');
+  showBanner(first ? LORE.bonfire.activate : TEXT.rested, LORE.bonfire.rest);
 }
 
-function onPlayerDeath() {
+function onPlayerDeath(killer) {
   const p = player, s = run.stain, lost = s.active ? s.amount : 0;
   const lines = [];
   if (p.ash > 0) {
     s.active = true; s.amount = p.ash; s.pos.copy(p.pos);
-    lines.push(p.ash + ' Asche zurückgelassen');
+    lines.push(p.ash + ' ' + TEXT.ashLeft);
   } else s.active = false;
-  if (lost > 0) lines.push(lost + ' Asche für immer verloren');
+  if (lost > 0) lines.push(lost + ' ' + TEXT.ashLost);
+  if (s.active) lines.push(LORE.items.ash.lostHint);
+  // Every death should be understood: name what killed the player and how to read it.
+  if (killer && killer.kind === 'enemy') lines.push(killer.name + ': ' + LORE.enemies[killer.type].hint);
+  run.msg = null;
   if (!s.active) s.amount = 0;
   s.root.visible = false;   // the marker appears when the player wakes
   p.ash = 0;
@@ -1278,7 +1795,7 @@ function updateCheckpoints(dt) {
   run.time += dt;
   run.wakeT = Math.max(0, run.wakeT - dt); run.bannerT = Math.max(0, run.bannerT - dt); run.ashGainT = Math.max(0, run.ashGainT - dt);
   for (const f of fires) {
-    const active = f === run.checkpoint, t = run.time * 9 + f.seed;
+    const active = f.lit, t = run.time * 9 + f.seed;
     const flick = 0.85 + 0.15 * Math.sin(t) * Math.sin(t * 0.37 + 1), size = active ? 1 : 0.6;
     f.flame.scale.set(size, size * flick, size); f.flame.position.y = 0.15 + 0.45 * size * flick;
     f.core.scale.setScalar(size); f.core.position.y = 0.15 + 0.28 * size;
@@ -1289,7 +1806,7 @@ function updateCheckpoints(dt) {
 }
 
 /* ===== 11. CAMERA ========================================================= */
-const cam = { yaw: 0, pitch: 18 * DEG, focus: new THREE.Vector3(SPAWN.x, CONFIG.camera.followHeight, SPAWN.z), lockTarget: null, recenter: null };
+const cam = { yaw: 0, pitch: 18 * DEG, focus: new THREE.Vector3(SPAWN.x, CONFIG.camera.followHeight, SPAWN.z), lockTarget: null, recenter: null, dist: CONFIG.camera.distance };
 const _v = new THREE.Vector3();
 
 const Cam = {
@@ -1299,7 +1816,7 @@ const Cam = {
     for (const d of targets) {
       if (d.dead) continue;
       const dist = dist2D(d.pos, player.pos);
-      if (dist > C.lockOnRange) continue;
+      if (dist > C.lockOnRange || sightBlocked(player.pos, d.pos)) continue;
       const ang = Math.abs(angDiff(angleOf(d.pos.x - camera.position.x, d.pos.z - camera.position.z), f));
       if (ang > C.lockOnMaxAngleDeg * DEG) continue;
       out.push({ d, score: ang / (C.lockOnMaxAngleDeg * DEG) + C.lockOnDistanceWeight * dist / C.lockOnRange });
@@ -1348,7 +1865,11 @@ const Cam = {
     _v.set(player.pos.x, C.followHeight, player.pos.z);
     cam.focus.lerp(_v, 1 - Math.exp(-C.followSpeed * dt));
     const cp = Math.cos(cam.pitch);
-    camera.position.set(cam.focus.x + Math.sin(cam.yaw) * cp * C.distance, Math.max(0.3, cam.focus.y + Math.sin(cam.pitch) * C.distance), cam.focus.z + Math.cos(cam.yaw) * cp * C.distance);
+    // Tall walls: the camera comes closer at once and eases back out when the way is clear.
+    const free = cameraClearT(cam.focus.x, cam.focus.z, cam.focus.x + Math.sin(cam.yaw) * cp * C.distance, cam.focus.z + Math.cos(cam.yaw) * cp * C.distance);
+    const want = free >= 1 ? C.distance : Math.max(C.minDistance, free * C.distance);
+    cam.dist = want < cam.dist ? want : Math.min(want, cam.dist + C.zoomOutSpeed * dt);
+    camera.position.set(cam.focus.x + Math.sin(cam.yaw) * cp * cam.dist, Math.max(0.3, cam.focus.y + Math.sin(cam.pitch) * cam.dist), cam.focus.z + Math.cos(cam.yaw) * cp * cam.dist);
     camera.lookAt(cam.focus);
     if (fx.shake > 0) {
       camera.position.x += (Math.random() - 0.5) * fx.shake; camera.position.y += (Math.random() - 0.5) * fx.shake;
@@ -1363,6 +1884,9 @@ const Hud = (() => {
   const $ = id => document.getElementById(id);
   const hpFill = $('hpFill'), stFill = $('stFill'), stBar = $('stBar'), stateText = $('stateText'), help = $('help');
   const floats = $('floats'), lockDot = $('lockDot'), death = $('death'), deathSub = $('deathSub');
+  const bannerMain = $('bannerMain'), bannerSub = $('bannerSub'), msg = $('msg'), msgTitle = $('msgTitle'), msgBody = $('msgBody'), inv = $('inv');
+  $('deathTitle').textContent = LORE.ui.died; $('tagline').textContent = LORE.world.tagline; $('premise').textContent = LORE.world.premise;
+  let showInv = false, msgShown = null;
   const fade = $('fade'), banner = $('banner'), prompt = $('prompt'), ashBox = $('ash'), ashValue = $('ashValue'), flasks = $('flasks');
   let flaskKey = '', ashShown = 0;
   const pops = [];
@@ -1387,18 +1911,21 @@ const Hud = (() => {
   function update(dt) {
     const p = player;
     hpFill.style.transform = `scaleX(${p.hp / CONFIG.player.health.max})`;
-    stFill.style.transform = `scaleX(${p.stamina / CONFIG.player.stamina.max})`;
+    stFill.style.transform = `scaleX(${p.stamina / maxStamina()})`;
+    stBar.style.width = (maxStamina() / CONFIG.player.stamina.max * 100) + '%';
     stBar.classList.toggle('refused', p.staminaRefusedT > 0);
     death.classList.toggle('on', p.state === 'dead');
     if (p.state === 'dead') deathSub.textContent = run.deathInfo;
     fade.style.opacity = String(screenFade());
-    banner.textContent = run.banner; banner.style.opacity = String(Math.min(1, run.bannerT / 0.6));
+    bannerMain.textContent = run.banner; bannerSub.textContent = run.bannerSub; banner.classList.toggle('place', run.bannerPlace);
+    banner.style.opacity = p.state === 'dead' ? '0' : String(Math.min(1, run.bannerT / 0.6));
+    if (run.msg !== msgShown) { msgShown = run.msg; msg.style.display = msgShown ? 'block' : 'none'; if (msgShown) { msgTitle.textContent = msgShown.title; msgBody.textContent = msgShown.body; } }
     // Flask charges as small bottles; rebuilt only when the count changes.
-    const fk = p.flasks + '/' + CONFIG.flask.charges;
+    const fk = p.flasks + '/' + maxFlasks();
     if (fk !== flaskKey) {
       flaskKey = fk; flasks.textContent = '';
-      for (let i = 0; i < CONFIG.flask.charges; i++) { const b = document.createElement('b'); if (i < p.flasks) b.className = 'full'; flasks.appendChild(b); }
-      const label = document.createElement('span'); label.textContent = 'Heiltrank'; flasks.appendChild(label);
+      for (let i = 0; i < maxFlasks(); i++) { const b = document.createElement('b'); if (i < p.flasks) b.className = 'full'; flasks.appendChild(b); }
+      const label = document.createElement('span'); label.textContent = TEXT.flaskLabel; flasks.appendChild(label);
     }
     // The ash counter runs toward the real value so gains and losses are noticed.
     if (ashShown !== p.ash) { const d = p.ash - ashShown, step = Math.max(1, Math.ceil(Math.abs(d) * Math.min(1, dt * 8))); ashShown += Math.sign(d) * Math.min(Math.abs(d), step); }
@@ -1407,8 +1934,13 @@ const Hud = (() => {
     prompt.style.display = it ? 'block' : 'none';
     if (it) {
       prompt.classList.toggle('blocked', !!it.blocked);
-      prompt.innerHTML = it.kind === 'ash' ? `<b>E</b>Asche aufnehmen (${it.amount})`
-        : it.blocked ? 'Feinde sind aufmerksam – Rasten nicht möglich' : '<b>E</b>Rasten';
+      prompt.classList.toggle('blocked', it.kind === 'rest' && !!it.blocked);
+      const act = it.kind === 'ash' ? `${TEXT.takeAsh} (${it.amount})`
+        : it.kind === 'pickup' ? (it.pk.C.ash ? TEXT.pickUpAsh : TEXT.pickUp)
+        : it.kind === 'gate' ? TEXT.openGate : it.kind === 'shortcut' ? TEXT.openDoor : it.kind === 'fog' ? TEXT.touchFog
+        : it.kind === 'read' ? TEXT.read : it.blocked ? '' : `${TEXT.rest} · ${it.fire.name}`;
+      prompt.textContent = '';
+      if (act) { const b = document.createElement('b'); b.textContent = 'E'; prompt.append(b, act); } else prompt.textContent = TEXT.restBlocked;
     }
     help.style.display = showHelp ? '' : 'none';
     stateText.style.display = showHelp ? '' : 'none';
@@ -1420,7 +1952,7 @@ const Hud = (() => {
       stateText.textContent = s + (cam.lockTarget ? `\nZiel: ${cam.lockTarget.name}` : '');
     }
     for (const d of targets) {
-      const far = dist2D(d.pos, player.pos) > 22, s = project(d.pos.x, d.labelHeight, d.pos.z);
+      const far = dist2D(d.pos, player.pos) > 22 || sightBlocked(player.pos, d.pos), s = project(d.pos.x, d.labelHeight, d.pos.z);
       if (d.dead || far || !s.ok) { d.ui.el.style.display = 'none'; continue; }
       d.ui.el.style.display = ''; d.ui.el.style.transform = `translate(${s.x}px, ${s.y}px)`;
       d.ui.el.classList.toggle('broken', d.broken);
@@ -1437,19 +1969,31 @@ const Hud = (() => {
       q.el.style.left = s.x + 'px'; q.el.style.top = s.y + 'px'; q.el.style.opacity = s.ok ? String(1 - q.t / 0.9) : '0';
     }
   }
-  return { makeFloat, popup, update, toggleHelp() { showHelp = !showHelp; } };
+  // Found things with their descriptions; the three things the player starts with come first.
+  function refreshInventory() {
+    inv.textContent = '';
+    const h = document.createElement('h2'); h.textContent = TEXT.inventory + ' · ' + TEXT.inventoryHint; inv.appendChild(h);
+    const dl = document.createElement('dl'); dl.style.margin = '0'; inv.appendChild(dl);
+    for (const id of ['weaponStart', 'healingFlask', 'ash'].concat(inventory)) {
+      const L = LORE.items[id], eff = (CONFIG.items[id] && CONFIG.items[id].effect) || {};
+      const dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = L.name; dd.textContent = L.desc + Object.keys(eff).map(k => ' ' + TEXT.effects[k](eff[k]) + '.').join('');
+      dl.append(dt, dd);
+    }
+    inv.style.display = showInv ? 'block' : 'none';
+  }
+  return { makeFloat, popup, update, refreshInventory, toggleHelp() { showHelp = !showHelp; }, toggleInventory() { showInv = !showInv; refreshInventory(); } };
 })();
 
 /* ===== 13. MAIN =========================================================== */
-makeDummy('Übungspfahl', -3.5, -1.5, false);
-makeDummy('Übungspfahl', 0.5, -4.5, false);
-makeDummy('Schlagender Pfahl', 6.5, 0.5, true);
+for (const d of CONFIG.world.dummies) makeDummy(d.attacker ? 'Schlagender Pfahl' : 'Übungspfahl', d.x, d.z, d.attacker);
 dummies.forEach(resetDummy);
 for (const sp of CONFIG.enemies.spawns) makeEnemy(sp.type, sp.path, sp.facingDeg);
 
-// Full restart: back to the first fire with no ash and nothing left behind.
+// Full restart: back to the first fire with no ash, no finds and every door closed.
 function resetAll() {
-  run.checkpoint = fires[0];
+  run.checkpoint = fires[0]; fires.forEach((f, i) => { f.lit = i === 0; });
+  resetLevel();
   run.stain.active = false; run.stain.amount = 0; run.stain.root.visible = false;
   run.wakeT = 0; run.bannerT = 0;
   player.ash = 0;
@@ -1484,6 +2028,7 @@ function frame(now) {
       else if (a === 'reset') resetAll();
       else if (a === 'interact') interact();
       else if (a === 'help') Hud.toggleHelp();
+      else if (a === 'inventory') Hud.toggleInventory();
       else if (a === 'mute') Sfx.muted = !Sfx.muted;
     }
     // Hit stop freezes the simulation for a few frames; the camera keeps running.
@@ -1499,6 +2044,7 @@ function frame(now) {
       if (fx.hitStop > 0) break;
     }
     updateCheckpoints(dt);
+    updateLevel(dt);
     Cam.update(dt, inp);
     Hud.update(dt);
   } else {
@@ -1511,7 +2057,7 @@ updatePlayerVisual();
 requestAnimationFrame(frame);
 
 // Handle for tuning from the browser console, e.g. game.CONFIG.player.dodge.distance = 5
-window.game = { CONFIG, player, dummies, enemies, cam, resetAll, fires, run, interact };
+window.game = { CONFIG, LORE, player, dummies, enemies, cam, resetAll, fires, run, interact, level, colliders, inventory };
 </script>
 </body>
 </html>
