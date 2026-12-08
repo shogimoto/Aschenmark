@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aschenmark – Kampfprototyp</title>
-<meta name="claude:search" content="Aschenmark Kampfprototyp: ein spielbares Third-Person-Action-RPG-Fundament im Browser mit einfachen 3D-Formen. Man läuft, sprintet, rollt mit Unverwundbarkeitsfenster, schlägt leicht und schwer zu, erfasst Ziele mit der Kamera und übt an Trainingspuppen und kämpft gegen patrouillierende Gegner, die einen bemerken, verfolgen und mit angekündigten Hieben angreifen. Düstere Arena, Ausdauer- und Haltungsleisten, Steuerung mit Tastatur und Maus oder Gamepad. Soulslike combat sandbox.">
+<meta name="claude:search" content="Aschenmark Kampfprototyp: ein spielbares Third-Person-Action-RPG-Fundament im Browser mit einfachen 3D-Formen. Man läuft, sprintet, rollt mit Unverwundbarkeitsfenster, schlägt leicht und schwer zu, erfasst Ziele mit der Kamera und übt an Trainingspuppen und kämpft gegen patrouillierende Gegner, die einen bemerken, verfolgen und mit angekündigten Hieben angreifen. Rastfeuer dienen als Checkpoints, besiegte Gegner geben Asche, die beim Tod liegen bleibt und einmal zurückgeholt werden kann, dazu Heiltränke mit Ladungen. Düstere Arena, Ausdauer- und Haltungsleisten, Steuerung mit Tastatur und Maus oder Gamepad. Soulslike combat sandbox.">
 <style>
   html, body { margin: 0; height: 100%; background: #0b0a0c; overflow: hidden; color: #d8d2c4;
     font-family: Georgia, "Times New Roman", serif; user-select: none; -webkit-user-select: none; }
@@ -35,11 +35,28 @@
     transform: translate(-50%, -50%); }
   .pop.dmg { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 16px; }
   .pop.hurt { color: #ff6a55; }
+  .pop.heal { color: #8fd07a; }
   .pop.crit { color: #ffd766; font-size: 22px; }
   .pop.note { color: #c9a45c; letter-spacing: .15em; text-transform: uppercase; font-size: 14px; }
   #death { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(20,0,0,0);
     font-size: clamp(28px, 6vw, 64px); letter-spacing: .3em; color: #8e2a22; opacity: 0; transition: opacity 1s, background 1s; }
   #death.on { opacity: 1; background: rgba(8,0,0,.55); }
+  #death { flex-direction: column; z-index: 2; }
+  #deathSub { font-size: clamp(13px, 1.6vw, 18px); letter-spacing: .12em; color: #b9b2a2; margin-top: 18px; white-space: pre-line; text-align: center; line-height: 1.7; }
+  #fade { position: absolute; inset: 0; background: #050405; opacity: 0; z-index: 1; }
+  #flasks { display: flex; align-items: center; gap: 5px; margin: 2px 0 6px; font-size: 12px; color: #9a9486; }
+  #flasks b { display: inline-block; width: 9px; height: 13px; border: 1px solid rgba(216,210,196,.45); border-radius: 2px 2px 4px 4px; background: rgba(0,0,0,.5); }
+  #flasks b.full { background: #b4532e; border-color: #e0a070; }
+  #ash { position: absolute; right: 28px; bottom: 24px; font-size: 18px; color: #d8d2c4; background: rgba(0,0,0,.45);
+    border: 1px solid rgba(216,210,196,.2); padding: 6px 14px; min-width: 90px; text-align: right; }
+  #ash small { color: #9a9486; letter-spacing: .12em; text-transform: uppercase; font-size: 11px; margin-right: 10px; }
+  #ash.gain { color: #ffd766; }
+  #prompt { position: absolute; left: 50%; bottom: 18%; transform: translateX(-50%); font-size: 15px; background: rgba(0,0,0,.6);
+    border: 1px solid rgba(216,210,196,.3); padding: 7px 16px; display: none; white-space: nowrap; }
+  #prompt b { color: #c9a45c; font-weight: normal; margin-right: 8px; }
+  #prompt.blocked { color: #9a9486; }
+  #banner { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font-size: clamp(18px, 3vw, 30px); letter-spacing: .25em;
+    text-transform: uppercase; color: #c9a45c; text-shadow: 0 2px 8px #000; opacity: 0; z-index: 2; }
   #overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
     background: rgba(6,5,7,.82); cursor: pointer; text-align: center; padding: 24px; }
   #overlay h1 { font-weight: normal; letter-spacing: .35em; font-size: clamp(30px, 7vw, 72px); margin: 0 0 8px; color: #d8d2c4; }
@@ -56,6 +73,7 @@
   <div class="bars">
     <div class="bar" id="hpBar"><i id="hpFill"></i></div>
     <div class="bar" id="stBar"><i id="stFill"></i></div>
+    <div id="flasks"></div>
     <div id="stateText"></div>
   </div>
   <div id="help">
@@ -68,6 +86,8 @@
       <tr><td>Rechte Maus</td><td>Schwerer Angriff</td></tr>
       <tr><td>Q / Mausrad-Klick</td><td>Ziel erfassen / lösen</td></tr>
       <tr><td>Mausrad</td><td>Ziel wechseln</td></tr>
+      <tr><td>E</td><td>Rasten / Asche aufnehmen</td></tr>
+      <tr><td>F</td><td>Heiltrank</td></tr>
       <tr><td>R</td><td>Alles zurücksetzen</td></tr>
       <tr><td>H / M</td><td>Hilfe / Ton</td></tr>
     </table>
@@ -75,18 +95,24 @@
     <table>
       <tr><td>B / Kreis</td><td>tippen: Rolle, halten: Sprint</td></tr>
       <tr><td>RB / RT</td><td>Leicht / Schwer</td></tr>
+      <tr><td>A / Kreuz</td><td>Rasten / Asche aufnehmen</td></tr>
+      <tr><td>X / Quadrat</td><td>Heiltrank</td></tr>
       <tr><td>R3</td><td>Ziel erfassen</td></tr>
       <tr><td>Rechter Stick</td><td>Kamera, Ziel wechseln</td></tr>
     </table>
   </div>
   <div id="floats"></div>
   <div id="lockDot"></div>
-  <div id="death">GEFALLEN</div>
+  <div id="ash"><small>Asche</small><span id="ashValue">0</span></div>
+  <div id="prompt"></div>
+  <div id="fade"></div>
+  <div id="banner"></div>
+  <div id="death"><div>GEFALLEN</div><div id="deathSub"></div></div>
 </div>
 
 <div id="overlay">
   <h1>ASCHENMARK</h1>
-  <p>Kampfprototyp: Bewegung, Zielerfassung, Ausdauer, Haltung, Gegner</p>
+  <p>Kampfprototyp: Bewegung, Zielerfassung, Ausdauer, Haltung, Gegner, Rastfeuer und Asche</p>
   <p class="go">Klicken zum Spielen</p>
   <p style="font-size:13px">Esc gibt die Maus wieder frei. Mit Gamepad: beliebige Taste drücken.</p>
 </div>
@@ -106,15 +132,16 @@ if (typeof THREE === 'undefined') { document.getElementById('error').style.displ
      3. SFX      – tiny synthesized sounds
      4. INPUT    – keyboard, mouse, gamepad -> one input snapshot per frame
      5. WORLD    – renderer, scene, arena (placeholder geometry)
-     6. PLAYER   – state machine: move, dodge, attack, stagger, dead
+     6. PLAYER   – state machine: move, dodge, attack, drink, rest, stagger, dead
      7. DUMMIES  – training dummies, health + posture, telegraphed swing
      8. ENEMIES  – enemy types, AI (patrol, notice, chase, attack, return)
      9. COMBAT   – hit resolution in both directions, critical hits, hit stop
-    10. CAMERA   – orbit camera, lock-on, target switching
-    11. HUD      – bars, floating target bars, popups
-    12. MAIN     – game loop, reset
+    10. CHECKPOINTS – rest fires, ash (currency), death and return, healing flask
+    11. CAMERA   – orbit camera, lock-on, target switching
+    12. HUD      – bars, floating target bars, popups, prompts, death screen
+    13. MAIN     – game loop, reset
 
-   Later work (boss, area, checkpoints) should get its own section
+   Later work (boss, area) should get its own section
    and its own CONFIG block rather than growing the existing ones.
    ========================================================================== */
 
@@ -137,7 +164,26 @@ const CONFIG = {
       heavy: { damage: 45, postureDamage: 40, staminaCost: 30, windup: 0.60, active: 0.20, recovery: 0.60, lungeSpeed: 3.0, reach: 2.6, arcDeg: 45, swing: 'overhead' },
     },
     hitStagger: 0.35,   // (new) time the player cannot act after being hit
-    respawnDelay: 2.5,  // (new)
+    respawnDelay: 3.2,  // (new) time from death to waking at the rest fire
+  },
+  flask: { // (new) healing flask; refilled by resting
+    charges: 3, heal: 50,
+    duration: 1.1,          // total time of the drink; the player can be hit throughout
+    healAt: 0.65,           // the charge is used and the heal lands at this point; a hit before it wastes nothing
+    moveSpeedFactor: 0.35,  // walking speed while drinking
+  },
+  checkpoint: { // (new) rest fires, ash and the death loop
+    restRange: 2.4, restTime: 1.4,
+    ashPickupRange: 1.8,
+    fireRadius: 0.55,
+    deathFadeStart: 1.2, deathFadeTime: 1.2, wakeFadeTime: 0.9,
+    bannerTime: 2.6,
+    // spawn: where the player stands after resting or dying; facingDeg: where they look.
+    // The first fire is the starting checkpoint.
+    fires: [
+      { name: 'Rastfeuer am Steinkreis', x: 0, z: 8.6, spawn: [0, 6.6], facingDeg: 180 },
+      { name: 'Rastfeuer hinter dem Hünen', x: 0, z: -21.6, spawn: [0, -23.1], facingDeg: 0 },
+    ],
   },
   camera: {
     distance: 4.5, followHeight: 1.5, followSpeed: 12,
@@ -172,7 +218,7 @@ const CONFIG = {
     corpseTime: 3.0,
     types: {
       swordsman: {
-        name: 'Aschenknecht', radius: 0.45, scale: 1.0, girth: 1.0, color: 0x5a3d3a,
+        name: 'Aschenknecht', radius: 0.45, scale: 1.0, girth: 1.0, color: 0x5a3d3a, ash: 40,
         weapon: { length: 1.5, width: 0.07 },
         health: { max: 90 },
         posture: { max: 45, recoveryDelay: 2.5, recoveryPerSecond: 15, breakDuration: 3.0 },
@@ -192,7 +238,7 @@ const CONFIG = {
         },
       },
       heavy: {
-        name: 'Schlackenhüne', radius: 0.65, scale: 1.3, girth: 1.5, color: 0x3d3f47,
+        name: 'Schlackenhüne', radius: 0.65, scale: 1.3, girth: 1.5, color: 0x3d3f47, ash: 150,
         weapon: { length: 1.9, width: 0.2 },
         health: { max: 260 },
         posture: { max: 120, recoveryDelay: 3.0, recoveryPerSecond: 12, breakDuration: 3.5 },
@@ -262,12 +308,15 @@ const Sfx = {
   postureBreak() { this.tone(90, 30, 0.6, 'square', 0.3); this.noise(0.4, 300, 0.4); },
   refuse() { this.tone(110, 90, 0.08, 'square', 0.08); },
   death() { this.tone(160, 30, 1.4, 'sawtooth', 0.25); },
+  heal() { this.tone(330, 660, 0.35, 'sine', 0.16); this.tone(495, 990, 0.45, 'sine', 0.08); },
+  rest() { this.tone(196, 294, 0.9, 'sine', 0.16); this.noise(0.6, 400, 0.12); },
+  ash() { this.tone(440, 880, 0.5, 'triangle', 0.16); this.tone(660, 1320, 0.7, 'sine', 0.1); },
 };
 
 /* ===== 4. INPUT =========================================================== */
 // poll() returns one snapshot per frame:
 //   moveX/moveY (camera space, length <= 1), sprint, lookX/lookY (radians this frame),
-//   actions: ['dodge' | 'light' | 'heavy' | 'lock' | 'targetLeft' | 'targetRight' | 'reset' | 'help' | 'mute']
+//   actions: ['dodge' | 'light' | 'heavy' | 'heal' | 'interact' | 'lock' | 'targetLeft' | 'targetRight' | 'reset' | 'help' | 'mute']
 const Input = (() => {
   const keys = new Set();
   let actions = [];
@@ -275,7 +324,7 @@ const Input = (() => {
   let pointerLocked = false;
   const pad = { prev: [], bHeld: 0, flick: 0 };
   const canvas = document.getElementById('view');
-  const KEY_ACTIONS = { Space: 'dodge', KeyQ: 'lock', KeyR: 'reset', KeyH: 'help', KeyM: 'mute', ArrowLeft: 'targetLeft', ArrowRight: 'targetRight', KeyJ: 'light', KeyK: 'heavy' };
+  const KEY_ACTIONS = { Space: 'dodge', KeyQ: 'lock', KeyR: 'reset', KeyH: 'help', KeyM: 'mute', ArrowLeft: 'targetLeft', ArrowRight: 'targetRight', KeyJ: 'light', KeyK: 'heavy', KeyE: 'interact', KeyF: 'heal' };
 
   window.addEventListener('keydown', e => {
     if (e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Tab') e.preventDefault();
@@ -321,6 +370,8 @@ const Input = (() => {
       else { if (was[1] && pad.bHeld <= 0.22) actions.push('dodge'); pad.bHeld = 0; }
       if (down(5)) actions.push('light');
       if (down(7)) actions.push('heavy');
+      if (down(0)) actions.push('interact');
+      if (down(2)) actions.push('heal');
       if (down(11)) actions.push('lock');
       if (down(9)) actions.push('reset');
       const flick = Math.abs(gp.axes[2]) > 0.7 ? Math.sign(gp.axes[2]) : 0;
@@ -396,7 +447,7 @@ window.addEventListener('resize', resize); resize();
 })();
 
 /* ===== 6. PLAYER ========================================================== */
-const SPAWN = { x: 0, z: 6, rot: Math.PI };
+const SPAWN = (F => ({ x: F.spawn[0], z: F.spawn[1], rot: F.facingDeg * DEG }))(CONFIG.checkpoint.fires[0]);
 
 function buildPlayerMesh() {
   const root = new THREE.Group();
@@ -418,9 +469,10 @@ function buildPlayerMesh() {
 
 const player = {
   pos: new THREE.Vector3(SPAWN.x, 0, SPAWN.z), vel: new THREE.Vector3(), rot: SPAWN.rot,
-  state: 'move',            // move | dodge | attack | stagger | dead
+  state: 'move',            // move | dodge | attack | drink | rest | stagger | dead
   t: 0,                     // time in the current state
   hp: CONFIG.player.health.max,
+  ash: 0, flasks: CONFIG.flask.charges, drinkDone: false, restDone: false,
   stamina: CONFIG.player.stamina.max, staminaDelay: 0, staminaRefusedT: 0,
   sprinting: false, sprintLocked: false,
   invulnerable: false,
@@ -449,6 +501,10 @@ function movePlayerBy(dx, dz) {
     const min = CONFIG.player.radius + d.C.radius, ox = p.x - d.pos.x, oz = p.z - d.pos.z, dd = Math.hypot(ox, oz);
     if (dd < min && dd > 1e-4) { p.x = d.pos.x + ox / dd * min; p.z = d.pos.z + oz / dd * min; }
   }
+  for (const f of fires) {
+    const min = CONFIG.player.radius + CONFIG.checkpoint.fireRadius, ox = p.x - f.pos.x, oz = p.z - f.pos.z, dd = Math.hypot(ox, oz);
+    if (dd < min && dd > 1e-4) { p.x = f.pos.x + ox / dd * min; p.z = f.pos.z + oz / dd * min; }
+  }
   const r = Math.hypot(p.x, p.z), maxR = CONFIG.world.arenaRadius;
   if (r > maxR) { p.x *= maxR / r; p.z *= maxR / r; }
 }
@@ -474,6 +530,19 @@ function startAttack(kind, moveDir) {
   player.vel.set(0, 0, 0);
 }
 
+// Healing flask: a slow, interruptible drink. The charge is only used when the heal lands.
+function startDrink() {
+  if (player.flasks <= 0) { Sfx.refuse(); Hud.popup('Trank leer', player.pos, 2.2, 'note'); return; }
+  setPlayerState('drink'); player.drinkDone = false;
+}
+
+// Accelerate the player's velocity toward a target velocity and move.
+function steerPlayer(tvx, tvz, dt) {
+  const p = player, dvx = tvx - p.vel.x, dvz = tvz - p.vel.z, dv = Math.hypot(dvx, dvz), step = CONFIG.player.movement.acceleration * dt;
+  if (dv <= step) { p.vel.x = tvx; p.vel.z = tvz; } else { p.vel.x += dvx / dv * step; p.vel.z += dvz / dv * step; }
+  movePlayerBy(p.vel.x * dt, p.vel.z * dt);
+}
+
 const _moveDir = new THREE.Vector3();
 function updatePlayer(dt, inp) {
   const P = CONFIG.player, M = P.movement, p = player;
@@ -490,14 +559,14 @@ function updatePlayer(dt, inp) {
   const moving = _moveDir.lengthSq() > 0.01;
 
   // Buffer the newest action so presses just before the end of a roll or swing still count.
-  for (const a of inp.actions) if (a === 'dodge' || a === 'light' || a === 'heavy') { p.buffer = a; p.bufferT = M.inputBufferTime; }
+  for (const a of inp.actions) if (a === 'dodge' || a === 'light' || a === 'heavy' || a === 'heal') { p.buffer = a; p.bufferT = M.inputBufferTime; }
   if (p.buffer) { p.bufferT -= dt; if (p.bufferT <= 0 && p.state !== 'move') p.buffer = null; }
   if (!inp.sprint) p.sprintLocked = false;
 
   if (p.state === 'move') {
     if (p.buffer) {
       const a = p.buffer; p.buffer = null;
-      if (a === 'dodge') startDodge(_moveDir); else startAttack(a, _moveDir);
+      if (a === 'dodge') startDodge(_moveDir); else if (a === 'heal') startDrink(); else startAttack(a, _moveDir);
       if (p.state !== 'move') { updatePlayerVisual(); return; }
     }
     // Sprint drains stamina; once it runs dry the key must be released before sprinting again.
@@ -508,10 +577,7 @@ function updatePlayer(dt, inp) {
       if (p.stamina <= 0) { p.sprintLocked = true; p.sprinting = false; }
     }
     const speed = p.sprinting ? M.sprintSpeed : M.walkSpeed;
-    const tvx = _moveDir.x * speed, tvz = _moveDir.z * speed;
-    const dvx = tvx - p.vel.x, dvz = tvz - p.vel.z, dv = Math.hypot(dvx, dvz), step = M.acceleration * dt;
-    if (dv <= step) { p.vel.x = tvx; p.vel.z = tvz; } else { p.vel.x += dvx / dv * step; p.vel.z += dvz / dv * step; }
-    movePlayerBy(p.vel.x * dt, p.vel.z * dt);
+    steerPlayer(_moveDir.x * speed, _moveDir.z * speed, dt);
     // Facing: toward the lock target (strafing), otherwise toward the move direction.
     const lt = cam.lockTarget;
     if (lt && !p.sprinting) p.rot = turnToward(p.rot, angleOf(lt.pos.x - p.pos.x, lt.pos.z - p.pos.z), M.turnSpeed * dt);
@@ -543,8 +609,25 @@ function updatePlayer(dt, inp) {
     movePlayerBy(p.vel.x * dt, p.vel.z * dt);
     if (p.t >= P.hitStagger) { p.vel.set(0, 0, 0); setPlayerState('move'); }
   }
+  else if (p.state === 'drink') {
+    const F = CONFIG.flask, speed = M.walkSpeed * F.moveSpeedFactor;
+    p.sprinting = false;
+    steerPlayer(_moveDir.x * speed, _moveDir.z * speed, dt);
+    if (moving) p.rot = turnToward(p.rot, angleOf(_moveDir.x, _moveDir.z), M.turnSpeed * 0.5 * dt);
+    if (!p.drinkDone && p.t >= F.healAt) {
+      p.drinkDone = true; p.flasks--;
+      const before = p.hp; p.hp = Math.min(P.health.max, p.hp + F.heal);
+      Hud.popup('+' + (p.hp - before), p.pos, 2.2, 'dmg heal'); Sfx.heal();
+    }
+    if (p.t >= F.duration) setPlayerState('move');
+  }
+  else if (p.state === 'rest') {
+    p.vel.set(0, 0, 0); p.sprinting = false;
+    if (!p.restDone && p.t >= CONFIG.checkpoint.restTime * 0.5) { p.restDone = true; completeRest(); }
+    if (p.t >= CONFIG.checkpoint.restTime) setPlayerState('move');
+  }
   else if (p.state === 'dead') {
-    if (p.t >= P.respawnDelay) resetAll();
+    if (p.t >= P.respawnDelay) respawnAtCheckpoint();
   }
   updatePlayerVisual();
 }
@@ -569,6 +652,10 @@ function updatePlayerVisual() {
     lean = -0.35 * (1 - p.t / CONFIG.player.hitStagger);
   } else if (p.state === 'dead') {
     fall = smooth(p.t / 0.6) * Math.PI / 2;
+  } else if (p.state === 'drink') {
+    lean = -0.22 * Math.sin(clamp(p.t / CONFIG.flask.duration, 0, 1) * Math.PI); sx = -1.5;
+  } else if (p.state === 'rest') {
+    squash = 1 - 0.38 * Math.sin(clamp(p.t / CONFIG.checkpoint.restTime, 0, 1) * Math.PI);
   } else if (p.sprinting) lean = 0.18;
 
   m.body.rotation.x = rollX + lean - fall;
@@ -577,7 +664,7 @@ function updatePlayerVisual() {
   m.swordPivot.rotation.x = sx; m.swordPivot.rotation.y = sy;
   // Invulnerability frames are shown as a ghostly body so the window is visible while tuning.
   m.mat.opacity = p.invulnerable ? 0.35 : 1;
-  m.mat.emissive.setHex(p.invulnerable ? 0x335577 : p.state === 'stagger' ? 0x661a10 : 0x000000);
+  m.mat.emissive.setHex(p.invulnerable ? 0x335577 : p.state === 'stagger' ? 0x661a10 : p.state === 'drink' && p.drinkDone ? 0x6a3a12 : 0x000000);
 }
 
 /* ===== 7. DUMMIES ========================================================= */
@@ -767,7 +854,7 @@ function moveEnemyBy(e, dx, dz) {
 }
 
 function enemySees(e) {
-  if (player.state === 'dead') return false;
+  if (player.state === 'dead' || player.state === 'rest') return false;
   const T = e.C, dx = player.pos.x - e.pos.x, dz = player.pos.z - e.pos.z, d = Math.hypot(dx, dz);
   if (d <= T.hearRange) return true;
   if (d > T.sightRange) return false;
@@ -1006,7 +1093,7 @@ function damageTarget(d, a, heavy) {
   fx.shake = Math.max(fx.shake, crit ? F.shakeCrit : heavy ? F.shakeHeavy : F.shakeLight);
   if (d.hp <= 0) {
     d.dead = true; d.deadT = 0; d.broken = false;
-    if (d.kind === 'enemy') { enemyCancelAttack(d); d.ai = 'dead'; }
+    if (d.kind === 'enemy') { enemyCancelAttack(d); d.ai = 'dead'; gainAsh(d.C.ash, d.pos); }
     if (cam.lockTarget === d) Cam.onTargetLost();
     return;
   }
@@ -1037,14 +1124,171 @@ function resolveSwingOnPlayer(src, S) {
   Sfx.hurt();
   fx.hitStop = Math.max(fx.hitStop, CONFIG.feel.hitStopHurt); fx.shake = Math.max(fx.shake, CONFIG.feel.shakeHurt);
   p.buffer = null;
-  if (p.hp <= 0) { setPlayerState('dead'); p.vel.set(0, 0, 0); Cam.release(); Sfx.death(); return true; }
+  if (p.hp <= 0) { setPlayerState('dead'); p.vel.set(0, 0, 0); Cam.release(); Sfx.death(); onPlayerDeath(); return true; }
   setPlayerState('stagger');
   const dx = p.pos.x - src.pos.x, dz = p.pos.z - src.pos.z, dd = Math.hypot(dx, dz) || 1;
   p.vel.set(dx / dd * 6, 0, dz / dd * 6);
   return true;
 }
 
-/* ===== 10. CAMERA ========================================================= */
+/* ===== 10. CHECKPOINTS ==================================================== */
+// Rest fires, ash (the currency) and the loop of death and return.
+// Rules:
+//  - Resting at a fire refills health and flasks, brings every enemy back and makes that fire the
+//    place the player wakes at after dying. Resting is refused while an enemy is aware of the player.
+//  - Slain enemies give ash. On death all carried ash stays at the place of death.
+//  - Picking it up returns it. Dying again first removes it for good; only the newest loss exists.
+const fires = [];
+const run = {
+  checkpoint: null,   // fire the player wakes at
+  stain: { active: false, amount: 0, pos: new THREE.Vector3(), root: null },   // ash left at the place of death
+  wakeT: 0, banner: '', bannerT: 0, deathInfo: '', ashGainT: 0, time: 0,
+};
+
+function buildFire(F) {
+  const root = new THREE.Group();
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x45413d, roughness: 1 });
+  for (let i = 0; i < 7; i++) {
+    const a = i / 7 * Math.PI * 2, s = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 0.24), stoneMat);
+    s.position.set(Math.sin(a) * 0.5, 0.09, Math.cos(a) * 0.5); s.rotation.y = a + i; s.castShadow = true; root.add(s);
+  }
+  const logMat = new THREE.MeshStandardMaterial({ color: 0x2a1c14, roughness: 1 });
+  for (let i = 0; i < 3; i++) {
+    const l = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.75, 6), logMat);
+    l.rotation.set(Math.PI / 2 - 0.35, i * Math.PI / 1.5, 0, 'YXZ'); l.position.y = 0.18; root.add(l);
+  }
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.9, 8), new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.9, fog: false }));
+  const core = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.55, 8), new THREE.MeshBasicMaterial({ color: 0xffe2a0, fog: false }));
+  flame.position.y = 0.6; core.position.y = 0.45;
+  const light = new THREE.PointLight(0xff8a3a, 1.2, 13, 2); light.position.y = 1.0;
+  root.add(flame, core, light);
+  root.position.set(F.x, 0, F.z); scene.add(root);
+  const f = { C: F, name: F.name, pos: new THREE.Vector3(F.x, 0, F.z), root, flame, core, light, seed: fires.length * 2.7 };
+  fires.push(f);
+  return f;
+}
+CONFIG.checkpoint.fires.forEach(buildFire);
+run.checkpoint = fires[0];
+
+(function buildStain() {
+  const root = new THREE.Group();
+  const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 0), new THREE.MeshBasicMaterial({ color: 0xf1e6c8, fog: false }));
+  orb.position.y = 0.75;
+  // A thin pillar of light so the place of death can be found from across the area.
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 16, 6),
+    new THREE.MeshBasicMaterial({ color: 0xd8c690, transparent: true, opacity: 0.32, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+  beam.position.y = 8;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 24),
+    new THREE.MeshBasicMaterial({ color: 0xd8c690, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04;
+  const light = new THREE.PointLight(0xd8c690, 0.8, 7, 2); light.position.y = 1;
+  root.add(orb, beam, ring, light); root.visible = false; scene.add(root);
+  run.stain.root = root; run.stain.orb = orb;
+})();
+
+function showBanner(text) { run.banner = text; run.bannerT = CONFIG.checkpoint.bannerTime; }
+
+function gainAsh(n, pos) {
+  if (!n) return;
+  player.ash += n; run.ashGainT = 0.8;
+  if (pos) Hud.popup('+' + n + ' Asche', pos, 1.2, 'note');
+}
+
+const enemiesAlerted = () => enemies.some(e => !e.dead && !enemyUnaware(e));
+
+function refillPlayer() {
+  const p = player;
+  p.hp = CONFIG.player.health.max; p.stamina = CONFIG.player.stamina.max; p.staminaDelay = 0; p.flasks = CONFIG.flask.charges;
+}
+function respawnWorld() { dummies.forEach(resetDummy); enemies.forEach(resetEnemy); cam.lockTarget = null; }
+
+function placePlayerAtFire(f) {
+  const p = player;
+  p.pos.set(f.C.spawn[0], 0, f.C.spawn[1]); p.vel.set(0, 0, 0); p.rot = f.C.facingDeg * DEG;
+  p.buffer = null; p.sprintLocked = false; p.sprinting = false;
+  cam.lockTarget = null; cam.yaw = p.rot + Math.PI; cam.pitch = 18 * DEG; cam.recenter = null;
+  cam.focus.set(p.pos.x, CONFIG.camera.followHeight, p.pos.z);
+}
+
+// What the interact button would do right now, or null. Ash comes before resting.
+function currentInteraction() {
+  const p = player, K = CONFIG.checkpoint;
+  if (p.state !== 'move') return null;
+  if (run.stain.active && dist2D(p.pos, run.stain.pos) <= K.ashPickupRange) return { kind: 'ash', amount: run.stain.amount };
+  for (const f of fires) if (dist2D(p.pos, f.pos) <= K.restRange) return { kind: 'rest', fire: f, blocked: enemiesAlerted() };
+  return null;
+}
+
+function interact() {
+  const it = currentInteraction();
+  if (!it) return;
+  if (it.kind === 'ash') {
+    const s = run.stain;
+    s.active = false; s.root.visible = false;
+    gainAsh(s.amount, null); showBanner('Asche zurückgeholt'); Sfx.ash();
+    Hud.popup('+' + s.amount + ' Asche', player.pos, 2.2, 'note');
+    s.amount = 0;
+  } else if (it.blocked) {
+    Sfx.refuse();
+  } else {
+    setPlayerState('rest'); player.restDone = false; player.restFire = it.fire;
+    player.rot = angleOf(it.fire.pos.x - player.pos.x, it.fire.pos.z - player.pos.z);
+    Sfx.rest();
+  }
+}
+
+// Called at the midpoint of the rest, while the screen is dark.
+function completeRest() {
+  run.checkpoint = player.restFire;
+  refillPlayer(); respawnWorld();
+  showBanner('Gerastet');
+}
+
+function onPlayerDeath() {
+  const p = player, s = run.stain, lost = s.active ? s.amount : 0;
+  const lines = [];
+  if (p.ash > 0) {
+    s.active = true; s.amount = p.ash; s.pos.copy(p.pos);
+    lines.push(p.ash + ' Asche zurückgelassen');
+  } else s.active = false;
+  if (lost > 0) lines.push(lost + ' Asche für immer verloren');
+  if (!s.active) s.amount = 0;
+  s.root.visible = false;   // the marker appears when the player wakes
+  p.ash = 0;
+  run.deathInfo = lines.join('\n');
+}
+
+function respawnAtCheckpoint() {
+  refillPlayer(); respawnWorld(); placePlayerAtFire(run.checkpoint);
+  setPlayerState('move');
+  const s = run.stain;
+  if (s.active) { s.root.position.set(s.pos.x, 0, s.pos.z); s.root.visible = true; }
+  run.wakeT = CONFIG.checkpoint.wakeFadeTime;
+}
+
+// Screen darkness 0..1 from death, waking and resting.
+function screenFade() {
+  const p = player, K = CONFIG.checkpoint;
+  if (p.state === 'dead') return smooth((p.t - K.deathFadeStart) / K.deathFadeTime);
+  if (p.state === 'rest') return Math.min(1, Math.sin(clamp(p.t / K.restTime, 0, 1) * Math.PI) * 1.6);
+  return run.wakeT > 0 ? run.wakeT / K.wakeFadeTime : 0;
+}
+
+function updateCheckpoints(dt) {
+  run.time += dt;
+  run.wakeT = Math.max(0, run.wakeT - dt); run.bannerT = Math.max(0, run.bannerT - dt); run.ashGainT = Math.max(0, run.ashGainT - dt);
+  for (const f of fires) {
+    const active = f === run.checkpoint, t = run.time * 9 + f.seed;
+    const flick = 0.85 + 0.15 * Math.sin(t) * Math.sin(t * 0.37 + 1), size = active ? 1 : 0.6;
+    f.flame.scale.set(size, size * flick, size); f.flame.position.y = 0.15 + 0.45 * size * flick;
+    f.core.scale.setScalar(size); f.core.position.y = 0.15 + 0.28 * size;
+    f.light.intensity = (active ? 1.3 : 0.7) * flick;
+  }
+  const s = run.stain;
+  if (s.root.visible) { s.orb.rotation.y += dt * 1.5; s.orb.position.y = 0.75 + Math.sin(run.time * 2) * 0.08; }
+}
+
+/* ===== 11. CAMERA ========================================================= */
 const cam = { yaw: 0, pitch: 18 * DEG, focus: new THREE.Vector3(SPAWN.x, CONFIG.camera.followHeight, SPAWN.z), lockTarget: null, recenter: null };
 const _v = new THREE.Vector3();
 
@@ -1114,14 +1358,16 @@ const Cam = {
   },
 };
 
-/* ===== 11. HUD ============================================================ */
+/* ===== 12. HUD ============================================================ */
 const Hud = (() => {
   const $ = id => document.getElementById(id);
   const hpFill = $('hpFill'), stFill = $('stFill'), stBar = $('stBar'), stateText = $('stateText'), help = $('help');
-  const floats = $('floats'), lockDot = $('lockDot'), death = $('death');
+  const floats = $('floats'), lockDot = $('lockDot'), death = $('death'), deathSub = $('deathSub');
+  const fade = $('fade'), banner = $('banner'), prompt = $('prompt'), ashBox = $('ash'), ashValue = $('ashValue'), flasks = $('flasks');
+  let flaskKey = '', ashShown = 0;
   const pops = [];
   let showHelp = true;
-  const STATE_NAMES = { move: 'Bewegung', dodge: 'Rolle', attack: 'Angriff', stagger: 'Getroffen', dead: 'Gefallen' };
+  const STATE_NAMES = { move: 'Bewegung', dodge: 'Rolle', attack: 'Angriff', stagger: 'Getroffen', dead: 'Gefallen', drink: 'Trinken', rest: 'Rast' };
   const PHASE_NAMES = { windup: 'Ausholen', active: 'Treffer', recovery: 'Erholung' };
 
   function project(x, y, z) {
@@ -1144,6 +1390,26 @@ const Hud = (() => {
     stFill.style.transform = `scaleX(${p.stamina / CONFIG.player.stamina.max})`;
     stBar.classList.toggle('refused', p.staminaRefusedT > 0);
     death.classList.toggle('on', p.state === 'dead');
+    if (p.state === 'dead') deathSub.textContent = run.deathInfo;
+    fade.style.opacity = String(screenFade());
+    banner.textContent = run.banner; banner.style.opacity = String(Math.min(1, run.bannerT / 0.6));
+    // Flask charges as small bottles; rebuilt only when the count changes.
+    const fk = p.flasks + '/' + CONFIG.flask.charges;
+    if (fk !== flaskKey) {
+      flaskKey = fk; flasks.textContent = '';
+      for (let i = 0; i < CONFIG.flask.charges; i++) { const b = document.createElement('b'); if (i < p.flasks) b.className = 'full'; flasks.appendChild(b); }
+      const label = document.createElement('span'); label.textContent = 'Heiltrank'; flasks.appendChild(label);
+    }
+    // The ash counter runs toward the real value so gains and losses are noticed.
+    if (ashShown !== p.ash) { const d = p.ash - ashShown, step = Math.max(1, Math.ceil(Math.abs(d) * Math.min(1, dt * 8))); ashShown += Math.sign(d) * Math.min(Math.abs(d), step); }
+    ashValue.textContent = String(ashShown); ashBox.classList.toggle('gain', run.ashGainT > 0);
+    const it = currentInteraction();
+    prompt.style.display = it ? 'block' : 'none';
+    if (it) {
+      prompt.classList.toggle('blocked', !!it.blocked);
+      prompt.innerHTML = it.kind === 'ash' ? `<b>E</b>Asche aufnehmen (${it.amount})`
+        : it.blocked ? 'Feinde sind aufmerksam – Rasten nicht möglich' : '<b>E</b>Rasten';
+    }
     help.style.display = showHelp ? '' : 'none';
     stateText.style.display = showHelp ? '' : 'none';
     if (showHelp) {
@@ -1174,21 +1440,21 @@ const Hud = (() => {
   return { makeFloat, popup, update, toggleHelp() { showHelp = !showHelp; } };
 })();
 
-/* ===== 12. MAIN =========================================================== */
+/* ===== 13. MAIN =========================================================== */
 makeDummy('Übungspfahl', -3.5, -1.5, false);
 makeDummy('Übungspfahl', 0.5, -4.5, false);
 makeDummy('Schlagender Pfahl', 6.5, 0.5, true);
 dummies.forEach(resetDummy);
 for (const sp of CONFIG.enemies.spawns) makeEnemy(sp.type, sp.path, sp.facingDeg);
 
+// Full restart: back to the first fire with no ash and nothing left behind.
 function resetAll() {
-  const p = player;
-  p.pos.set(SPAWN.x, 0, SPAWN.z); p.vel.set(0, 0, 0); p.rot = SPAWN.rot;
-  p.hp = CONFIG.player.health.max; p.stamina = CONFIG.player.stamina.max; p.staminaDelay = 0;
-  p.buffer = null; p.sprintLocked = false; p.sprinting = false;
+  run.checkpoint = fires[0];
+  run.stain.active = false; run.stain.amount = 0; run.stain.root.visible = false;
+  run.wakeT = 0; run.bannerT = 0;
+  player.ash = 0;
+  refillPlayer(); respawnWorld(); placePlayerAtFire(run.checkpoint);
   setPlayerState('move');
-  dummies.forEach(resetDummy); enemies.forEach(resetEnemy);
-  cam.lockTarget = null; cam.yaw = 0; cam.pitch = 18 * DEG; cam.recenter = null;
 }
 
 const overlay = document.getElementById('overlay');
@@ -1216,12 +1482,13 @@ function frame(now) {
       else if (a === 'targetLeft') Cam.switchTarget(-1);
       else if (a === 'targetRight') Cam.switchTarget(1);
       else if (a === 'reset') resetAll();
+      else if (a === 'interact') interact();
       else if (a === 'help') Hud.toggleHelp();
       else if (a === 'mute') Sfx.muted = !Sfx.muted;
     }
     // Hit stop freezes the simulation for a few frames; the camera keeps running.
     let simDt = dt;
-    if (fx.hitStop > 0) { fx.hitStop -= dt; simDt = 0; inp.actions.forEach(a => { if (a === 'dodge' || a === 'light' || a === 'heavy') { player.buffer = a; player.bufferT = CONFIG.player.movement.inputBufferTime; } }); }
+    if (fx.hitStop > 0) { fx.hitStop -= dt; simDt = 0; inp.actions.forEach(a => { if (a === 'dodge' || a === 'light' || a === 'heavy' || a === 'heal') { player.buffer = a; player.bufferT = CONFIG.player.movement.inputBufferTime; } }); }
     // Fixed-size substeps keep the timing identical on slow machines.
     while (simDt > 1e-6) {
       const h = Math.min(simDt, 1 / 60); simDt -= h;
@@ -1231,6 +1498,7 @@ function frame(now) {
       inp.actions = [];
       if (fx.hitStop > 0) break;
     }
+    updateCheckpoints(dt);
     Cam.update(dt, inp);
     Hud.update(dt);
   } else {
@@ -1243,7 +1511,7 @@ updatePlayerVisual();
 requestAnimationFrame(frame);
 
 // Handle for tuning from the browser console, e.g. game.CONFIG.player.dodge.distance = 5
-window.game = { CONFIG, player, dummies, enemies, cam, resetAll };
+window.game = { CONFIG, player, dummies, enemies, cam, resetAll, fires, run, interact };
 </script>
 </body>
 </html>
