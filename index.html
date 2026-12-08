@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aschenmark – Kampfprototyp</title>
+<meta name="claude:search" content="Aschenmark Kampfprototyp: ein spielbares Third-Person-Action-RPG-Fundament im Browser mit einfachen 3D-Formen. Man läuft, sprintet, rollt mit Unverwundbarkeitsfenster, schlägt leicht und schwer zu, erfasst Ziele mit der Kamera und übt an Trainingspuppen und kämpft gegen patrouillierende Gegner, die einen bemerken, verfolgen und mit angekündigten Hieben angreifen. Düstere Arena, Ausdauer- und Haltungsleisten, Steuerung mit Tastatur und Maus oder Gamepad. Soulslike combat sandbox.">
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0a0c; overflow: hidden; color: #d8d2c4;
+    font-family: Georgia, "Times New Roman", serif; user-select: none; -webkit-user-select: none; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  .bars { position: absolute; left: 28px; top: 24px; width: min(360px, 40vw); }
+  .bar { height: 12px; background: rgba(0,0,0,.6); border: 1px solid rgba(216,210,196,.35); margin-bottom: 6px; position: relative; }
+  .bar > i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; transform-origin: left center; }
+  #hpFill { background: #8e2a22; }
+  #stFill { background: #5f8a45; }
+  #stBar.refused { border-color: #e0553f; box-shadow: 0 0 8px #e0553f; }
+  #stateText { font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; color: #9a9486; margin-top: 8px; white-space: pre; }
+  #help { position: absolute; right: 24px; top: 24px; font-size: 13px; line-height: 1.55; background: rgba(0,0,0,.45);
+    border: 1px solid rgba(216,210,196,.2); padding: 12px 16px; max-width: 300px; }
+  #help h2 { margin: 0 0 6px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: #c9a45c; font-weight: normal; }
+  #help table { border-collapse: collapse; }
+  #help td { padding: 0 10px 0 0; vertical-align: top; }
+  #help td:first-child { color: #c9a45c; white-space: nowrap; }
+  .float { position: absolute; left: 0; top: 0; width: 120px; margin-left: -60px; text-align: center; font-size: 11px;
+    color: #c8c2b4; text-shadow: 0 1px 2px #000; will-change: transform; }
+  .float .bar { height: 6px; margin: 2px 0 0; }
+  .float .hp > i { background: #8e2a22; }
+  .float .po > i { background: #c9a45c; }
+  .float.broken .po > i { background: #fff0c0; }
+  #lockDot { position: absolute; left: 0; top: 0; width: 10px; height: 10px; margin: -6px 0 0 -6px; border-radius: 50%;
+    border: 1px solid #fff; background: rgba(255,255,255,.75); box-shadow: 0 0 8px #fff; display: none; }
+  .pop { position: absolute; left: 0; top: 0; font-size: 18px; color: #f1e6c8; text-shadow: 0 1px 3px #000; white-space: nowrap;
+    transform: translate(-50%, -50%); }
+  .pop.dmg { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 16px; }
+  .pop.hurt { color: #ff6a55; }
+  .pop.crit { color: #ffd766; font-size: 22px; }
+  .pop.note { color: #c9a45c; letter-spacing: .15em; text-transform: uppercase; font-size: 14px; }
+  #death { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(20,0,0,0);
+    font-size: clamp(28px, 6vw, 64px); letter-spacing: .3em; color: #8e2a22; opacity: 0; transition: opacity 1s, background 1s; }
+  #death.on { opacity: 1; background: rgba(8,0,0,.55); }
+  #overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(6,5,7,.82); cursor: pointer; text-align: center; padding: 24px; }
+  #overlay h1 { font-weight: normal; letter-spacing: .35em; font-size: clamp(30px, 7vw, 72px); margin: 0 0 8px; color: #d8d2c4; }
+  #overlay p { margin: 6px 0; color: #9a9486; }
+  #overlay .go { margin-top: 26px; color: #c9a45c; letter-spacing: .2em; text-transform: uppercase; }
+  @media (max-width: 900px) { #help { display: none !important; } }
+  #error { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 24px; text-align: center; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud">
+  <div class="bars">
+    <div class="bar" id="hpBar"><i id="hpFill"></i></div>
+    <div class="bar" id="stBar"><i id="stFill"></i></div>
+    <div id="stateText"></div>
+  </div>
+  <div id="help">
+    <h2>Steuerung</h2>
+    <table>
+      <tr><td>WASD</td><td>Laufen</td></tr>
+      <tr><td>Shift</td><td>Sprinten (halten)</td></tr>
+      <tr><td>Leertaste</td><td>Ausweichrolle</td></tr>
+      <tr><td>Linke Maus</td><td>Leichter Angriff</td></tr>
+      <tr><td>Rechte Maus</td><td>Schwerer Angriff</td></tr>
+      <tr><td>Q / Mausrad-Klick</td><td>Ziel erfassen / lösen</td></tr>
+      <tr><td>Mausrad</td><td>Ziel wechseln</td></tr>
+      <tr><td>R</td><td>Alles zurücksetzen</td></tr>
+      <tr><td>H / M</td><td>Hilfe / Ton</td></tr>
+    </table>
+    <h2 style="margin-top:10px">Gamepad</h2>
+    <table>
+      <tr><td>B / Kreis</td><td>tippen: Rolle, halten: Sprint</td></tr>
+      <tr><td>RB / RT</td><td>Leicht / Schwer</td></tr>
+      <tr><td>R3</td><td>Ziel erfassen</td></tr>
+      <tr><td>Rechter Stick</td><td>Kamera, Ziel wechseln</td></tr>
+    </table>
+  </div>
+  <div id="floats"></div>
+  <div id="lockDot"></div>
+  <div id="death">GEFALLEN</div>
+</div>
+
+<div id="overlay">
+  <h1>ASCHENMARK</h1>
+  <p>Kampfprototyp: Bewegung, Zielerfassung, Ausdauer, Haltung, Gegner</p>
+  <p class="go">Klicken zum Spielen</p>
+  <p style="font-size:13px">Esc gibt die Maus wieder frei. Mit Gamepad: beliebige Taste drücken.</p>
+</div>
+<div id="error">Die 3D-Bibliothek konnte nicht geladen werden. Bitte Seite neu laden.</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+if (typeof THREE === 'undefined') { document.getElementById('error').style.display = 'flex'; throw new Error('three.js missing'); }
+
+/* ==========================================================================
+   Aschenmark combat prototype. Single file, no build step.
+
+   Sections (search for the "=====" banners):
+     1. CONFIG   – every balancing value (damage, stamina, frame data, camera)
+     2. UTIL     – math helpers
+     3. SFX      – tiny synthesized sounds
+     4. INPUT    – keyboard, mouse, gamepad -> one input snapshot per frame
+     5. WORLD    – renderer, scene, arena (placeholder geometry)
+     6. PLAYER   – state machine: move, dodge, attack, stagger, dead
+     7. DUMMIES  – training dummies, health + posture, telegraphed swing
+     8. ENEMIES  – enemy types, AI (patrol, notice, chase, attack, return)
+     9. COMBAT   – hit resolution in both directions, critical hits, hit stop
+    10. CAMERA   – orbit camera, lock-on, target switching
+    11. HUD      – bars, floating target bars, popups
+    12. MAIN     – game loop, reset
+
+   Later work (boss, area, checkpoints) should get its own section
+   and its own CONFIG block rather than growing the existing ones.
+   ========================================================================== */
+
+/* ===== 1. CONFIG ========================================================== */
+// Times in seconds, distances in metres, angles in degrees.
+// Values marked (new) did not exist in the earlier Godot data and are first guesses.
+const CONFIG = {
+  player: {
+    radius: 0.4,
+    health: { max: 100 },
+    stamina: { max: 100, regenPerSecond: 45, regenDelay: 0.8 },
+    movement: {
+      walkSpeed: 4.0, sprintSpeed: 6.5, sprintStaminaPerSecond: 12,
+      acceleration: 40, turnSpeed: 12, inputBufferTime: 0.25,
+    },
+    dodge: { staminaCost: 20, duration: 0.5, distance: 4.0, iframeStart: 0.05, iframeDuration: 0.3, recoveryTime: 0.15 },
+    attacks: {
+      // reach / arcDeg (new): the hit area is a fan in front of the player, arcDeg to each side.
+      light: { damage: 20, postureDamage: 15, staminaCost: 15, windup: 0.25, active: 0.15, recovery: 0.35, lungeSpeed: 2.0, reach: 2.3, arcDeg: 70, swing: 'sweep' },
+      heavy: { damage: 45, postureDamage: 40, staminaCost: 30, windup: 0.60, active: 0.20, recovery: 0.60, lungeSpeed: 3.0, reach: 2.6, arcDeg: 45, swing: 'overhead' },
+    },
+    hitStagger: 0.35,   // (new) time the player cannot act after being hit
+    respawnDelay: 2.5,  // (new)
+  },
+  camera: {
+    distance: 4.5, followHeight: 1.5, followSpeed: 12,
+    mouseSensitivity: 0.003, stickSpeed: 2.5,
+    pitchMinDeg: -35, pitchMaxDeg: 60,   // elevation of the camera above the player
+    lockOnRange: 18, lockOnBreakRange: 24, lockOnMaxAngleDeg: 50, lockOnDistanceWeight: 1.5,
+    lockOnTurnSpeed: 10, lockOnPitchDeg: 15,
+  },
+  dummy: {
+    radius: 0.5,
+    health: { max: 200 },
+    posture: { max: 100, recoveryDelay: 3.0, recoveryPerSecond: 20, breakDuration: 3.0 },
+    respawnDelay: 4.0,  // (new) training dummies stand up again
+    swing: {
+      damage: 25, windup: 0.9, active: 0.2, recovery: 0.8,
+      pause: 1.6, reach: 3.0, arcDeg: 55, aggroRange: 6.0, turnSpeed: 2.5,  // (new)
+    },
+  },
+  combat: { // (new)
+    critMultiplier: 2.5,  // damage factor for a hit on a posture-broken target; the hit ends the break
+    critRecover: 0.7,     // time an enemy needs to get back up after a critical hit
+  },
+  enemies: { // (new) everything in this block is a first guess
+    maxAttackers: 2,       // how many enemies may press the attack at once; the rest circle
+    minImpactGap: 0.7,     // two enemy blows never land closer together than this
+    engageTimeout: 5.0,    // an attacker that cannot reach the player gives its slot away
+    standoffRange: 4.6,    // distance at which waiting enemies circle
+    strafeSpeedFactor: 0.4,
+    alertRange: 9,         // an enemy that notices the player warns allies this close
+    noticeTime: 0.6,       // pause between noticing and charging
+    returnSpeedFactor: 1.8,
+    corpseTime: 3.0,
+    types: {
+      swordsman: {
+        name: 'Aschenknecht', radius: 0.45, scale: 1.0, girth: 1.0, color: 0x5a3d3a,
+        weapon: { length: 1.5, width: 0.07 },
+        health: { max: 90 },
+        posture: { max: 45, recoveryDelay: 2.5, recoveryPerSecond: 15, breakDuration: 3.0 },
+        patrolSpeed: 1.4, chaseSpeed: 4.6, turnSpeed: 7, patrolPause: 1.5,
+        sightRange: 11, sightAngleDeg: 65, hearRange: 3.5,
+        leashRange: 20,              // gives up this far from its post
+        loseRange: 16, loseTime: 3,  // or when the player stays this far away for this long
+        flinchTime: 0.4, armoredWhileAttacking: false,
+        attackCooldown: [0.8, 1.8],
+        // reach/arcDeg: hit fan like the player's. lunge: metres moved forward during the active phase.
+        // minRange/maxRange: distance at which the attack is started. trackUntil: share of the windup
+        // during which the enemy still turns toward the player; after that the direction is fixed.
+        attacks: {
+          slash:     { damage: 16, windup: 0.60, active: 0.15, recovery: 0.60, reach: 2.5, arcDeg: 60, lunge: 0.5, minRange: 0, maxRange: 2.3, trackUntil: 0.6, swing: 'sweep', chain: 'backslash', chainChance: 0.5 },
+          backslash: { damage: 16, windup: 0.50, active: 0.15, recovery: 0.75, reach: 2.5, arcDeg: 60, lunge: 0.5, minRange: 0, maxRange: 2.3, trackUntil: 0.5, swing: 'backsweep', chainOnly: true },
+          lunge:     { damage: 22, windup: 0.85, active: 0.20, recovery: 0.85, reach: 2.4, arcDeg: 22, lunge: 2.8, minRange: 3.0, maxRange: 5.0, trackUntil: 0.7, swing: 'thrust' },
+        },
+      },
+      heavy: {
+        name: 'Schlackenhüne', radius: 0.65, scale: 1.3, girth: 1.5, color: 0x3d3f47,
+        weapon: { length: 1.9, width: 0.2 },
+        health: { max: 260 },
+        posture: { max: 120, recoveryDelay: 3.0, recoveryPerSecond: 12, breakDuration: 3.5 },
+        patrolSpeed: 1.0, chaseSpeed: 2.6, turnSpeed: 3.5, patrolPause: 2.5,
+        sightRange: 11, sightAngleDeg: 65, hearRange: 3.5,
+        leashRange: 20, loseRange: 16, loseTime: 3,
+        flinchTime: 0, armoredWhileAttacking: true,   // never flinches; only a posture break stops it
+        attackCooldown: [1.2, 2.4],
+        attacks: {
+          smash: { damage: 40, windup: 1.20, active: 0.20, recovery: 1.10, reach: 3.4, arcDeg: 28, lunge: 0.4, minRange: 0, maxRange: 3.0, trackUntil: 0.65, swing: 'overhead' },
+          sweep: { damage: 30, windup: 1.00, active: 0.25, recovery: 1.00, reach: 3.3, arcDeg: 100, lunge: 0.3, minRange: 0, maxRange: 2.8, trackUntil: 0.6, swing: 'sweep' },
+        },
+      },
+    },
+    // path: patrol waypoints [x, z]; a single point is a guard post. facingDeg: where a guard looks.
+    spawns: [
+      { type: 'swordsman', path: [[-13, 4], [-13, -6]] },
+      { type: 'swordsman', path: [[-6, -14], [6, -14]] },
+      { type: 'heavy',     path: [[0, -17.5]], facingDeg: 0 },
+      { type: 'swordsman', path: [[11, -11], [14, -16]] },
+    ],
+  },
+  feel: { // (new) juice, all safe to tune
+    hitStopLight: 0.05, hitStopHeavy: 0.10, hitStopHurt: 0.08, hitStopCrit: 0.14,
+    shakeLight: 0.06, shakeHeavy: 0.16, shakeHurt: 0.28, shakeCrit: 0.22,
+  },
+  world: { arenaRadius: 24 },
+};
+
+/* ===== 2. UTIL ============================================================ */
+const DEG = Math.PI / 180;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const angDiff = (to, from) => { let d = (to - from) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
+const turnToward = (cur, target, maxStep) => cur + clamp(angDiff(target, cur), -maxStep, maxStep);
+// Facing convention: angle a points along (sin a, 0, cos a); a model's front is +Z.
+const angleOf = (dx, dz) => Math.atan2(dx, dz);
+const dist2D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/* ===== 3. SFX ============================================================= */
+const Sfx = {
+  ctx: null, muted: false,
+  init() { if (this.ctx) return; try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { this.ctx = null; } },
+  tone(f0, f1, dur, type, gain) {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + dur + 0.02);
+  },
+  noise(dur, freq, gain) {
+    if (!this.ctx || this.muted) return;
+    const n = Math.floor(this.ctx.sampleRate * dur), buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+    s.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.8; g.gain.value = gain;
+    s.connect(f).connect(g).connect(this.ctx.destination); s.start();
+  },
+  swing(heavy) { this.noise(heavy ? 0.22 : 0.13, heavy ? 500 : 900, 0.25); },
+  hit(heavy) { this.tone(heavy ? 110 : 150, 45, heavy ? 0.2 : 0.12, 'square', 0.25); this.noise(0.08, 1800, 0.3); },
+  hurt() { this.tone(220, 55, 0.3, 'sawtooth', 0.3); this.noise(0.15, 600, 0.35); },
+  roll() { this.noise(0.25, 350, 0.18); },
+  telegraph(low) { low ? this.tone(150, 240, 0.7, 'sine', 0.16) : this.tone(260, 420, 0.5, 'sine', 0.12); },
+  alert() { this.tone(520, 780, 0.18, 'triangle', 0.14); },
+  evade() { this.tone(880, 1320, 0.12, 'sine', 0.15); },
+  postureBreak() { this.tone(90, 30, 0.6, 'square', 0.3); this.noise(0.4, 300, 0.4); },
+  refuse() { this.tone(110, 90, 0.08, 'square', 0.08); },
+  death() { this.tone(160, 30, 1.4, 'sawtooth', 0.25); },
+};
+
+/* ===== 4. INPUT =========================================================== */
+// poll() returns one snapshot per frame:
+//   moveX/moveY (camera space, length <= 1), sprint, lookX/lookY (radians this frame),
+//   actions: ['dodge' | 'light' | 'heavy' | 'lock' | 'targetLeft' | 'targetRight' | 'reset' | 'help' | 'mute']
+const Input = (() => {
+  const keys = new Set();
+  let actions = [];
+  let mouseDX = 0, mouseDY = 0;
+  let pointerLocked = false;
+  const pad = { prev: [], bHeld: 0, flick: 0 };
+  const canvas = document.getElementById('view');
+  const KEY_ACTIONS = { Space: 'dodge', KeyQ: 'lock', KeyR: 'reset', KeyH: 'help', KeyM: 'mute', ArrowLeft: 'targetLeft', ArrowRight: 'targetRight', KeyJ: 'light', KeyK: 'heavy' };
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Tab') e.preventDefault();
+    if (e.repeat) return;
+    keys.add(e.code);
+    if (KEY_ACTIONS[e.code]) actions.push(KEY_ACTIONS[e.code]);
+  });
+  window.addEventListener('keyup', e => keys.delete(e.code));
+  window.addEventListener('blur', () => keys.clear());
+  canvas.addEventListener('mousedown', e => {
+    e.preventDefault();
+    if (e.button === 0) actions.push('light');
+    else if (e.button === 2) actions.push('heavy');
+    else if (e.button === 1) actions.push('lock');
+  });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  window.addEventListener('mousemove', e => { mouseDX += e.movementX || 0; mouseDY += e.movementY || 0; });
+  window.addEventListener('wheel', e => { e.preventDefault(); actions.push(e.deltaY > 0 ? 'targetRight' : 'targetLeft'); }, { passive: false });
+  document.addEventListener('pointerlockchange', () => { pointerLocked = document.pointerLockElement === canvas; });
+
+  function requestLock() { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* camera still follows plain mouse movement */ } }
+
+  const dead = v => Math.abs(v) < 0.18 ? 0 : v;
+
+  function poll(dt) {
+    let mx = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+    let my = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
+    let sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    let lookX = mouseDX * CONFIG.camera.mouseSensitivity, lookY = mouseDY * CONFIG.camera.mouseSensitivity;
+    mouseDX = mouseDY = 0;
+    let padActive = false;
+
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (const gp of pads) {
+      if (!gp || gp.mapping !== 'standard') continue;
+      const b = gp.buttons.map(x => x.pressed), was = pad.prev;
+      const down = i => b[i] && !was[i];
+      mx += dead(gp.axes[0]); my -= dead(gp.axes[1]);
+      const rx = dead(gp.axes[2]), ry = dead(gp.axes[3]);
+      lookX += rx * CONFIG.camera.stickSpeed * dt; lookY += ry * CONFIG.camera.stickSpeed * dt;
+      // B / Circle: tap = dodge (on release), hold = sprint.
+      if (b[1]) { pad.bHeld += dt; if (pad.bHeld > 0.22) sprint = true; }
+      else { if (was[1] && pad.bHeld <= 0.22) actions.push('dodge'); pad.bHeld = 0; }
+      if (down(5)) actions.push('light');
+      if (down(7)) actions.push('heavy');
+      if (down(11)) actions.push('lock');
+      if (down(9)) actions.push('reset');
+      const flick = Math.abs(gp.axes[2]) > 0.7 ? Math.sign(gp.axes[2]) : 0;
+      if (flick && !pad.flick) actions.push(flick > 0 ? 'targetRight' : 'targetLeft');
+      pad.flick = flick;
+      if (b.some(Boolean)) padActive = true;
+      pad.prev = b;
+      break;
+    }
+    const len = Math.hypot(mx, my);
+    if (len > 1) { mx /= len; my /= len; }
+    const out = { moveX: mx, moveY: my, sprint, lookX, lookY, actions, padActive };
+    actions = [];
+    return out;
+  }
+  return { poll, requestLock, isLocked: () => pointerLocked, canvas };
+})();
+
+/* ===== 5. WORLD =========================================================== */
+// Everything visual here is placeholder geometry.
+const renderer = new THREE.WebGLRenderer({ canvas: Input.canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0a0c);
+scene.fog = new THREE.Fog(0x0b0a0c, 14, 46);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 120);
+
+function resize() {
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize); resize();
+
+(function buildArena() {
+  scene.add(new THREE.HemisphereLight(0x6c7488, 0x1a1512, 0.75));
+  const sun = new THREE.DirectionalLight(0xffc890, 0.95);
+  sun.position.set(-12, 18, 8); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  const sc = sun.shadow.camera; sc.left = -28; sc.right = 28; sc.top = 28; sc.bottom = -28; sc.far = 60;
+  scene.add(sun);
+
+  // Ground: ash-grey with a faint grid so movement speed is readable.
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#2b2927'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1400; i++) {
+    const v = 30 + Math.random() * 30;
+    g.fillStyle = `rgba(${v + 8},${v + 4},${v},${0.35})`;
+    g.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 3, 1 + Math.random() * 3);
+  }
+  g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2; g.strokeRect(0, 0, 256, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(40, 40); tex.encoding = THREE.sRGBEncoding;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(80, 48), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+  // Ring of standing stones marks the edge of the arena.
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x3a3836, roughness: 1 });
+  const R = CONFIG.world.arenaRadius + 1.5, n = 26;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2, h = 2.2 + ((i * 7) % 5) * 0.7;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1.3, h, 0.9), stoneMat);
+    m.position.set(Math.sin(a) * R, h / 2 - 0.1, Math.cos(a) * R);
+    m.rotation.set(((i * 13) % 7 - 3) * 0.03, a, ((i * 5) % 7 - 3) * 0.04);
+    m.castShadow = true; m.receiveShadow = true; scene.add(m);
+  }
+})();
+
+/* ===== 6. PLAYER ========================================================== */
+const SPAWN = { x: 0, z: 6, rot: Math.PI };
+
+function buildPlayerMesh() {
+  const root = new THREE.Group();
+  const body = new THREE.Group(); body.position.y = 0.9; root.add(body);  // pivot at the hip for the roll
+  const mat = new THREE.MeshStandardMaterial({ color: 0x8c8676, roughness: 0.8, transparent: true });
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 1.2, 12), mat); torso.position.y = -0.1;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), mat); head.position.y = 0.72;
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.2), mat); nose.position.set(0, 0.72, 0.22); // shows facing
+  const swordPivot = new THREE.Group(); swordPivot.position.set(-0.36, 0.3, 0.1); swordPivot.rotation.order = 'YXZ';
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.03, 1.5), new THREE.MeshStandardMaterial({ color: 0xc9c5ba, metalness: 0.7, roughness: 0.35 }));
+  blade.position.z = 0.9;
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.06), new THREE.MeshStandardMaterial({ color: 0x4a3a28 })); grip.position.z = 0.16;
+  swordPivot.add(blade, grip);
+  body.add(torso, head, nose, swordPivot);
+  root.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  scene.add(root);
+  return { root, body, mat, swordPivot };
+}
+
+const player = {
+  pos: new THREE.Vector3(SPAWN.x, 0, SPAWN.z), vel: new THREE.Vector3(), rot: SPAWN.rot,
+  state: 'move',            // move | dodge | attack | stagger | dead
+  t: 0,                     // time in the current state
+  hp: CONFIG.player.health.max,
+  stamina: CONFIG.player.stamina.max, staminaDelay: 0, staminaRefusedT: 0,
+  sprinting: false, sprintLocked: false,
+  invulnerable: false,
+  attack: null, attackKind: '', attackPhase: '', hitSet: new Set(),
+  dodgeDir: new THREE.Vector3(),
+  buffer: null, bufferT: 0, // one buffered action
+  mesh: buildPlayerMesh(),
+};
+
+const SWORD_IDLE = { x: -1.1, y: 0.25 };
+
+function spendStamina(cost) {
+  // An action may start while any stamina is left; at 0 every spend is refused.
+  if (player.stamina <= 0) { player.staminaRefusedT = 0.3; Sfx.refuse(); return false; }
+  player.stamina = Math.max(0, player.stamina - cost);
+  player.staminaDelay = CONFIG.player.stamina.regenDelay;
+  return true;
+}
+
+function setPlayerState(s) { player.state = s; player.t = 0; player.invulnerable = false; player.attackPhase = ''; }
+
+function movePlayerBy(dx, dz) {
+  const p = player.pos; p.x += dx; p.z += dz;
+  for (const d of targets) {
+    if (d.dead) continue;
+    const min = CONFIG.player.radius + d.C.radius, ox = p.x - d.pos.x, oz = p.z - d.pos.z, dd = Math.hypot(ox, oz);
+    if (dd < min && dd > 1e-4) { p.x = d.pos.x + ox / dd * min; p.z = d.pos.z + oz / dd * min; }
+  }
+  const r = Math.hypot(p.x, p.z), maxR = CONFIG.world.arenaRadius;
+  if (r > maxR) { p.x *= maxR / r; p.z *= maxR / r; }
+}
+
+function startDodge(moveDir) {
+  if (!spendStamina(CONFIG.player.dodge.staminaCost)) return;
+  setPlayerState('dodge');
+  if (moveDir.lengthSq() > 0.01) player.dodgeDir.copy(moveDir).normalize();
+  else player.dodgeDir.set(-Math.sin(player.rot), 0, -Math.cos(player.rot)); // no input: backstep
+  if (moveDir.lengthSq() > 0.01) player.rot = angleOf(player.dodgeDir.x, player.dodgeDir.z);
+  player.vel.set(0, 0, 0);
+  Sfx.roll();
+}
+
+function startAttack(kind, moveDir) {
+  const a = CONFIG.player.attacks[kind];
+  if (!spendStamina(a.staminaCost)) return;
+  setPlayerState('attack');
+  player.attack = a; player.attackKind = kind; player.attackPhase = 'windup'; player.hitSet.clear();
+  const target = cam.lockTarget;
+  if (target) player.rot = angleOf(target.pos.x - player.pos.x, target.pos.z - player.pos.z);
+  else if (moveDir.lengthSq() > 0.01) player.rot = angleOf(moveDir.x, moveDir.z);
+  player.vel.set(0, 0, 0);
+}
+
+const _moveDir = new THREE.Vector3();
+function updatePlayer(dt, inp) {
+  const P = CONFIG.player, M = P.movement, p = player;
+  p.t += dt;
+  p.staminaRefusedT = Math.max(0, p.staminaRefusedT - dt);
+
+  // Stamina: regeneration starts regenDelay after the last spend.
+  if (p.staminaDelay > 0) p.staminaDelay -= dt;
+  else if (p.state !== 'dead') p.stamina = Math.min(P.stamina.max, p.stamina + P.stamina.regenPerSecond * dt);
+
+  // Camera-relative move direction in world space.
+  const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
+  _moveDir.set(rx * inp.moveX + fx * inp.moveY, 0, rz * inp.moveX + fz * inp.moveY);
+  const moving = _moveDir.lengthSq() > 0.01;
+
+  // Buffer the newest action so presses just before the end of a roll or swing still count.
+  for (const a of inp.actions) if (a === 'dodge' || a === 'light' || a === 'heavy') { p.buffer = a; p.bufferT = M.inputBufferTime; }
+  if (p.buffer) { p.bufferT -= dt; if (p.bufferT <= 0 && p.state !== 'move') p.buffer = null; }
+  if (!inp.sprint) p.sprintLocked = false;
+
+  if (p.state === 'move') {
+    if (p.buffer) {
+      const a = p.buffer; p.buffer = null;
+      if (a === 'dodge') startDodge(_moveDir); else startAttack(a, _moveDir);
+      if (p.state !== 'move') { updatePlayerVisual(); return; }
+    }
+    // Sprint drains stamina; once it runs dry the key must be released before sprinting again.
+    p.sprinting = inp.sprint && moving && !p.sprintLocked && p.stamina > 0;
+    if (p.sprinting) {
+      p.stamina = Math.max(0, p.stamina - M.sprintStaminaPerSecond * dt);
+      p.staminaDelay = P.stamina.regenDelay;
+      if (p.stamina <= 0) { p.sprintLocked = true; p.sprinting = false; }
+    }
+    const speed = p.sprinting ? M.sprintSpeed : M.walkSpeed;
+    const tvx = _moveDir.x * speed, tvz = _moveDir.z * speed;
+    const dvx = tvx - p.vel.x, dvz = tvz - p.vel.z, dv = Math.hypot(dvx, dvz), step = M.acceleration * dt;
+    if (dv <= step) { p.vel.x = tvx; p.vel.z = tvz; } else { p.vel.x += dvx / dv * step; p.vel.z += dvz / dv * step; }
+    movePlayerBy(p.vel.x * dt, p.vel.z * dt);
+    // Facing: toward the lock target (strafing), otherwise toward the move direction.
+    const lt = cam.lockTarget;
+    if (lt && !p.sprinting) p.rot = turnToward(p.rot, angleOf(lt.pos.x - p.pos.x, lt.pos.z - p.pos.z), M.turnSpeed * dt);
+    else if (moving) p.rot = turnToward(p.rot, angleOf(_moveDir.x, _moveDir.z), M.turnSpeed * dt);
+  }
+  else if (p.state === 'dodge') {
+    const D = P.dodge;
+    if (p.t < D.duration) {
+      // Front-loaded speed that covers exactly D.distance over D.duration.
+      const v = 2 * D.distance / D.duration * (1 - p.t / D.duration);
+      movePlayerBy(p.dodgeDir.x * v * dt, p.dodgeDir.z * v * dt);
+    }
+    p.invulnerable = p.t >= D.iframeStart && p.t < D.iframeStart + D.iframeDuration;
+    if (p.t >= D.duration + D.recoveryTime) setPlayerState('move');
+  }
+  else if (p.state === 'attack') {
+    const a = p.attack;
+    const phase = p.t < a.windup ? 'windup' : p.t < a.windup + a.active ? 'active' : 'recovery';
+    if (phase !== p.attackPhase) { p.attackPhase = phase; if (phase === 'active') Sfx.swing(p.attackKind === 'heavy'); }
+    const lt = cam.lockTarget;
+    if (phase === 'windup' && lt) p.rot = turnToward(p.rot, angleOf(lt.pos.x - p.pos.x, lt.pos.z - p.pos.z), 6 * dt);
+    if (phase === 'active' || (phase === 'windup' && p.t > a.windup * 0.5))
+      movePlayerBy(Math.sin(p.rot) * a.lungeSpeed * dt, Math.cos(p.rot) * a.lungeSpeed * dt);
+    if (phase === 'active') resolvePlayerSwing();
+    if (p.t >= a.windup + a.active + a.recovery) setPlayerState('move');
+  }
+  else if (p.state === 'stagger') {
+    const k = Math.exp(-8 * dt); p.vel.x *= k; p.vel.z *= k;
+    movePlayerBy(p.vel.x * dt, p.vel.z * dt);
+    if (p.t >= P.hitStagger) { p.vel.set(0, 0, 0); setPlayerState('move'); }
+  }
+  else if (p.state === 'dead') {
+    if (p.t >= P.respawnDelay) resetAll();
+  }
+  updatePlayerVisual();
+}
+
+function updatePlayerVisual() {
+  const p = player, m = p.mesh, D = CONFIG.player.dodge;
+  m.root.position.copy(p.pos); m.root.rotation.y = p.rot;
+  let rollX = 0, squash = 1, lean = 0, sx = SWORD_IDLE.x, sy = SWORD_IDLE.y, fall = 0;
+
+  if (p.state === 'dodge') {
+    const k = clamp(p.t / D.duration, 0, 1);
+    rollX = smooth(k) * Math.PI * 2;
+    squash = 1 - 0.4 * Math.sin(k * Math.PI);
+  } else if (p.state === 'attack') {
+    const a = p.attack, sweep = a.swing === 'sweep';
+    const wind = sweep ? { x: -0.15, y: -1.9 } : { x: -2.6, y: 0 };
+    const end = sweep ? { x: -0.05, y: 1.7 } : { x: 0.55, y: 0 };
+    if (p.t < a.windup) { const k = smooth(p.t / a.windup); sx = lerp(SWORD_IDLE.x, wind.x, k); sy = lerp(SWORD_IDLE.y, wind.y, k); lean = -0.12 * k; }
+    else if (p.t < a.windup + a.active) { const k = (p.t - a.windup) / a.active; sx = lerp(wind.x, end.x, k); sy = lerp(wind.y, end.y, k); lean = 0.2; }
+    else { const k = smooth((p.t - a.windup - a.active) / a.recovery); sx = lerp(end.x, SWORD_IDLE.x, k); sy = lerp(end.y, SWORD_IDLE.y, k); lean = 0.2 * (1 - k); }
+  } else if (p.state === 'stagger') {
+    lean = -0.35 * (1 - p.t / CONFIG.player.hitStagger);
+  } else if (p.state === 'dead') {
+    fall = smooth(p.t / 0.6) * Math.PI / 2;
+  } else if (p.sprinting) lean = 0.18;
+
+  m.body.rotation.x = rollX + lean - fall;
+  m.body.scale.y = squash;
+  m.body.position.y = 0.9 * squash - (fall ? 0.55 * fall / (Math.PI / 2) : 0);
+  m.swordPivot.rotation.x = sx; m.swordPivot.rotation.y = sy;
+  // Invulnerability frames are shown as a ghostly body so the window is visible while tuning.
+  m.mat.opacity = p.invulnerable ? 0.35 : 1;
+  m.mat.emissive.setHex(p.invulnerable ? 0x335577 : p.state === 'stagger' ? 0x661a10 : 0x000000);
+}
+
+/* ===== 7. DUMMIES ========================================================= */
+function fanGeometry(radius, halfAngle) {
+  const seg = 24, pos = [0, 0, 0], idx = [];
+  for (let i = 0; i <= seg; i++) { const a = lerp(-halfAngle, halfAngle, i / seg); pos.push(Math.sin(a) * radius, 0, Math.cos(a) * radius); }
+  for (let i = 1; i <= seg; i++) idx.push(0, i, i + 1);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+
+const dummies = [];
+const targets = [];  // everything the player can hit and lock on to: dummies and enemies
+function makeDummy(name, x, z, attacker) {
+  const root = new THREE.Group(), tilt = new THREE.Group(); root.add(tilt);
+  const mat = new THREE.MeshStandardMaterial({ color: attacker ? 0x6a4a3a : 0x7a6a48, roughness: 0.95 });
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 1.0, 8), mat); post.position.y = 0.5;
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.34, 0.95, 12), mat); torso.position.y = 1.3;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), mat); head.position.y = 2.0;
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.1, 0.1), mat); bar.position.y = 1.55;
+  tilt.add(post, torso, head, bar);
+  const d = {
+    kind: 'dummy', C: CONFIG.dummy, labelHeight: 2.55,
+    name, attacker, root, tilt, mat, pos: new THREE.Vector3(x, 0, z), home: { x, z }, rot: attacker ? -Math.PI / 2 : 0,
+    hp: CONFIG.dummy.health.max, posture: 0, postureDelay: 0, broken: false, brokenT: 0,
+    dead: false, deadT: 0, flash: 0, wobble: 0, wobbleV: 0, wobbleDir: 0,
+    phase: 'idle', phaseT: 0, swingDone: false,
+    lockHeight: 1.4,
+  };
+  if (attacker) {
+    const S = CONFIG.dummy.swing;
+    d.armPivot = new THREE.Group(); d.armPivot.position.set(0, 1.55, 0); d.armPivot.rotation.order = 'YXZ';
+    d.armMat = new THREE.MeshStandardMaterial({ color: 0x3c3632, roughness: 0.7, emissive: 0x000000 });
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, S.reach - 0.2), d.armMat); arm.position.z = (S.reach - 0.2) / 2 + 0.1;
+    d.armPivot.add(arm); tilt.add(d.armPivot);
+    // Ground telegraph: the outline shows the hit area, the fill grows during the windup.
+    const fg = fanGeometry(S.reach, S.arcDeg * DEG);
+    d.fanOutline = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ color: 0xff7a30, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+    d.fanFill = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ color: 0xff5020, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+    d.fanOutline.position.y = 0.03; d.fanFill.position.y = 0.04;
+    root.add(d.fanOutline, d.fanFill);
+  }
+  root.traverse(o => { if (o.isMesh && o.material !== (d.fanOutline && d.fanOutline.material) && o.material !== (d.fanFill && d.fanFill.material)) o.castShadow = true; });
+  root.position.copy(d.pos); scene.add(root);
+  d.ui = Hud.makeFloat(name);
+  dummies.push(d); targets.push(d);
+  return d;
+}
+
+function resetDummy(d) {
+  d.hp = CONFIG.dummy.health.max; d.posture = 0; d.postureDelay = 0; d.broken = false; d.brokenT = 0;
+  d.dead = false; d.deadT = 0; d.phase = 'idle'; d.phaseT = CONFIG.dummy.swing.pause; d.swingDone = false; d.wobble = d.wobbleV = 0;
+}
+
+function updateDummy(d, dt) {
+  const C = CONFIG.dummy, S = C.swing;
+  d.flash = Math.max(0, d.flash - dt * 5);
+  // Damped spring for the hit wobble.
+  d.wobbleV += (-d.wobble * 90 - d.wobbleV * 7) * dt; d.wobble += d.wobbleV * dt;
+
+  if (d.dead) {
+    d.deadT += dt;
+    if (d.deadT >= C.respawnDelay) resetDummy(d);
+  } else if (d.broken) {
+    d.brokenT -= dt;
+    if (d.brokenT <= 0) { d.broken = false; d.posture = 0; d.phase = 'idle'; d.phaseT = S.pause; }
+  } else {
+    if (d.postureDelay > 0) d.postureDelay -= dt;
+    else d.posture = Math.max(0, d.posture - C.posture.recoveryPerSecond * dt);
+    if (d.attacker) updateDummyAttack(d, dt);
+  }
+
+  // Visuals
+  const slump = d.dead ? smooth(d.deadT / 0.5) * 1.45 : d.broken ? 0.5 : 0;
+  d.root.rotation.y = d.rot;
+  d.tilt.rotation.x = slump + d.wobble * Math.cos(d.wobbleDir);
+  d.tilt.rotation.z = d.wobble * Math.sin(d.wobbleDir);
+  d.mat.emissive.setRGB(d.flash, d.flash * 0.9, d.flash * 0.7);
+  if (d.attacker) {
+    let ax = -1.35, ay = 0, glow = 0, outline = 0, fill = 0, fillScale = 0.001;
+    if (!d.dead && !d.broken) {
+      if (d.phase === 'windup') { const k = d.phaseT / S.windup, e = smooth(Math.min(1, k * 1.6)); ax = lerp(-1.35, -0.12, e); ay = lerp(0, -2.1, e); glow = k; outline = 0.35; fill = 0.35; fillScale = Math.max(0.001, k); }
+      else if (d.phase === 'active') { const k = d.phaseT / S.active; ax = -0.05; ay = lerp(-2.1, 1.3, k); glow = 1.6; outline = 0.6; fill = 0.75; fillScale = 1; }
+      else if (d.phase === 'recovery') { const k = smooth(d.phaseT / S.recovery); ax = lerp(-0.05, -1.35, k); ay = lerp(1.3, 0, k); }
+    } else ax = 0.3;
+    d.armPivot.rotation.x = ax; d.armPivot.rotation.y = ay;
+    d.armMat.emissive.setRGB(glow * 0.9, glow * 0.28, glow * 0.05);
+    d.fanOutline.material.opacity = outline; d.fanFill.material.opacity = fill;
+    d.fanFill.scale.setScalar(fillScale);
+  }
+}
+
+// Telegraphed swing: pause -> windup (direction is fixed from here on) -> active -> recovery.
+function updateDummyAttack(d, dt) {
+  const S = CONFIG.dummy.swing;
+  d.phaseT += dt;
+  if (d.phase === 'idle') {
+    const inRange = player.state !== 'dead' && dist2D(d.pos, player.pos) <= S.aggroRange;
+    if (inRange) d.rot = turnToward(d.rot, angleOf(player.pos.x - d.pos.x, player.pos.z - d.pos.z), S.turnSpeed * dt);
+    d.phaseT = Math.min(d.phaseT, S.pause);
+    if (inRange && d.phaseT >= S.pause) { d.phase = 'windup'; d.phaseT = 0; d.swingDone = false; Sfx.telegraph(); }
+  } else if (d.phase === 'windup') {
+    if (d.phaseT >= S.windup) { d.phase = 'active'; d.phaseT = 0; Sfx.swing(true); }
+  } else if (d.phase === 'active') {
+    if (!d.swingDone) d.swingDone = resolveSwingOnPlayer(d, S);
+    if (d.phaseT >= S.active) { d.phase = 'recovery'; d.phaseT = 0; }
+  } else if (d.phase === 'recovery') {
+    if (d.phaseT >= S.recovery) { d.phase = 'idle'; d.phaseT = 0; }
+  }
+}
+
+/* ===== 8. ENEMIES ========================================================= */
+// AI states: patrol -> notice -> chase -> attack -> chase ... ; flinch after a hit; return when
+// the leash is exceeded or the player is lost. A posture break (e.broken) overrides all of them.
+// Fairness rules: every blow has a windup with a ground fan that shows exactly where it lands,
+// only CONFIG.enemies.maxAttackers enemies press the attack at once, and two blows never land
+// closer together than CONFIG.enemies.minImpactGap.
+const enemies = [];
+const WEAPON_IDLE = { x: -1.1, y: 0.25, z: 0 };
+// Weapon poses per swing type: held pose at the end of the windup, pose at the end of the blow.
+const SWINGS = {
+  sweep:     { wind: { x: -0.15, y: -1.9, z: 0 },    end: { x: -0.05, y: 1.7, z: 0 } },
+  backsweep: { wind: { x: -0.15, y: 1.9, z: 0 },     end: { x: -0.05, y: -1.7, z: 0 } },
+  overhead:  { wind: { x: -2.6, y: 0, z: 0 },        end: { x: 0.55, y: 0, z: 0 } },
+  thrust:    { wind: { x: -0.1, y: 0.35, z: -0.55 }, end: { x: -0.05, y: 0.35, z: 0.5 } },
+};
+
+function makeEnemy(typeKey, path, facingDeg) {
+  const T = CONFIG.enemies.types[typeKey];
+  const root = new THREE.Group(), tilt = new THREE.Group(), model = new THREE.Group();
+  root.add(tilt); tilt.add(model); model.scale.setScalar(T.scale);
+  const mat = new THREE.MeshStandardMaterial({ color: T.color, roughness: 0.9 });
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.3 * T.girth, 0.38 * T.girth, 1.25, 12), mat); torso.position.y = 0.78;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), mat); head.position.y = 1.62;
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.07, 0.14), new THREE.MeshStandardMaterial({ color: 0x110d0c, emissive: 0x551a0a })); visor.position.set(0, 1.64, 0.17); // shows facing
+  const weaponPivot = new THREE.Group(); weaponPivot.position.set(-0.36 * T.girth, 1.2, 0.1); weaponPivot.rotation.order = 'YXZ';
+  const weaponMat = new THREE.MeshStandardMaterial({ color: 0x8a857c, metalness: 0.6, roughness: 0.45, emissive: 0x000000 });
+  const weapon = new THREE.Mesh(new THREE.BoxGeometry(T.weapon.width, Math.max(0.03, T.weapon.width * 0.8), T.weapon.length), weaponMat);
+  weapon.position.z = T.weapon.length / 2 + 0.15;
+  weaponPivot.add(weapon); model.add(torso, head, visor, weaponPivot);
+  root.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  scene.add(root);
+
+  const e = {
+    kind: 'enemy', type: typeKey, C: T, name: T.name, root, tilt, mat, weaponPivot, weaponMat,
+    pos: new THREE.Vector3(), rot: 0, path, home: { x: path[0][0], z: path[0][1] },
+    homeRot: (facingDeg || 0) * DEG, pivotBase: weaponPivot.position.clone(),
+    lockHeight: 1.1 * T.scale, labelHeight: 1.9 * T.scale + 0.45,
+    fans: {}, pose: { x: 0, y: 0, z: 0 }, poseFrom: { x: 0, y: 0, z: 0 },
+  };
+  // One ground fan per attack: the outline shows the hit area, the fill grows during the windup.
+  for (const name in T.attacks) {
+    const a = T.attacks[name], fg = fanGeometry(a.reach + a.lunge, a.arcDeg * DEG);
+    const outline = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ color: 0xff7a30, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }));
+    const fill = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ color: 0xff5020, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }));
+    outline.visible = fill.visible = false; scene.add(outline, fill);
+    e.fans[name] = { outline, fill };
+  }
+  e.ui = Hud.makeFloat(T.name);
+  resetEnemy(e);
+  enemies.push(e); targets.push(e);
+  return e;
+}
+
+function resetEnemy(e) {
+  const T = e.C;
+  e.pos.set(e.home.x, 0, e.home.z); e.pathIdx = 0; e.waitT = T.patrolPause;
+  e.rot = e.path.length > 1 ? angleOf(e.path[1][0] - e.home.x, e.path[1][1] - e.home.z) : e.homeRot;
+  e.hp = T.health.max; e.posture = 0; e.postureDelay = 0; e.broken = false; e.brokenT = 0;
+  e.dead = false; e.deadT = 0; e.flash = 0; e.wobble = 0; e.wobbleV = 0; e.wobbleDir = 0;
+  e.ai = 'patrol'; e.aiT = 0; e.flinchDur = 0; e.cooldown = 0; e.loseT = 0;
+  e.engaged = false; e.engagedT = 0; e.plan = ''; e.strafeDir = 1; e.strafeT = 0; e.walkT = 0;
+  e.attack = null; e.attackName = ''; e.phase = ''; e.phaseT = 0; e.swingDone = false;
+  Object.assign(e.pose, WEAPON_IDLE);
+  e.root.visible = true;
+  updateEnemyVisual(e, 0);
+}
+
+function moveEnemyBy(e, dx, dz) {
+  const p = e.pos; p.x += dx; p.z += dz; e.walkT += Math.hypot(dx, dz);
+  const push = (o, min) => { const ox = p.x - o.x, oz = p.z - o.z, dd = Math.hypot(ox, oz); if (dd < min && dd > 1e-4) { p.x = o.x + ox / dd * min; p.z = o.z + oz / dd * min; } };
+  for (const o of targets) if (o !== e && !o.dead) push(o.pos, e.C.radius + o.C.radius);
+  if (player.state !== 'dead') push(player.pos, e.C.radius + CONFIG.player.radius);
+  const r = Math.hypot(p.x, p.z), maxR = CONFIG.world.arenaRadius;
+  if (r > maxR) { p.x *= maxR / r; p.z *= maxR / r; }
+}
+
+function enemySees(e) {
+  if (player.state === 'dead') return false;
+  const T = e.C, dx = player.pos.x - e.pos.x, dz = player.pos.z - e.pos.z, d = Math.hypot(dx, dz);
+  if (d <= T.hearRange) return true;
+  if (d > T.sightRange) return false;
+  return Math.abs(angDiff(angleOf(dx, dz), e.rot)) <= T.sightAngleDeg * DEG;
+}
+
+const enemyUnaware = e => e.ai === 'patrol' || e.ai === 'return';
+
+function enemyAlertAllies(e) {
+  for (const o of enemies) if (o !== e && !o.dead && !o.broken && enemyUnaware(o) && dist2D(o.pos, e.pos) <= CONFIG.enemies.alertRange) enemyNotice(o);
+}
+function enemyNotice(e) {
+  if (!enemyUnaware(e)) return;
+  e.ai = 'notice'; e.aiT = 0; e.loseT = 0;
+  Hud.popup('!', e.pos, e.labelHeight + 0.3, 'note'); Sfx.alert();
+  enemyAlertAllies(e);
+}
+function enemyCancelAttack(e) { e.attack = null; e.attackName = ''; e.phase = ''; e.phaseT = 0; e.engaged = false; }
+function enemyStartReturn(e) { enemyCancelAttack(e); e.ai = 'return'; e.aiT = 0; e.loseT = 0; }
+
+// True if a blow with this windup would not land too close to another enemy's blow.
+function impactGapOk(e, windup) {
+  for (const o of enemies) {
+    if (o === e || o.dead || o.ai !== 'attack' || o.phase === 'recovery') continue;
+    const remaining = o.phase === 'windup' ? o.attack.windup - o.phaseT : 0;
+    if (Math.abs(windup - remaining) < CONFIG.enemies.minImpactGap) return false;
+  }
+  return true;
+}
+
+function enemyPickPlan(e, dist) {
+  const A = e.C.attacks, fit = Object.keys(A).filter(n => !A[n].chainOnly && A[n].minRange <= dist);
+  if (fit.length) return fit[Math.floor(Math.random() * fit.length)];
+  return Object.keys(A).filter(n => !A[n].chainOnly).sort((a, b) => A[a].minRange - A[b].minRange)[0];
+}
+
+function enemyStartAttack(e, name) {
+  e.ai = 'attack'; e.aiT = 0; e.attackName = name; e.attack = e.C.attacks[name];
+  e.phase = 'windup'; e.phaseT = 0; e.swingDone = false;
+  Object.assign(e.poseFrom, e.pose);
+  Sfx.telegraph(e.C.scale > 1.1);
+}
+
+// Called from damageTarget for every hit the enemy survives.
+function onEnemyHit(e, crit, brokeNow) {
+  const T = e.C;
+  if (enemyUnaware(e) || e.ai === 'notice') { enemyAlertAllies(e); if (e.ai !== 'notice') { e.ai = 'chase'; e.aiT = 0; } }
+  if (brokeNow) { enemyCancelAttack(e); e.ai = 'chase'; return; }
+  if (crit) { enemyCancelAttack(e); e.ai = 'flinch'; e.aiT = 0; e.flinchDur = CONFIG.combat.critRecover; e.cooldown = 0.4; return; }
+  // Interrupts: never during the active frames, and never for types that are armored while attacking.
+  const armored = e.ai === 'attack' && (T.armoredWhileAttacking || e.phase === 'active');
+  if (T.flinchTime > 0 && !armored) { enemyCancelAttack(e); e.ai = 'flinch'; e.aiT = 0; e.flinchDur = T.flinchTime; e.cooldown = Math.min(e.cooldown, 0.4); }
+}
+
+function updateEnemy(e, dt) {
+  const T = e.C;
+  e.flash = Math.max(0, e.flash - dt * 5);
+  e.wobbleV += (-e.wobble * 90 - e.wobbleV * 7) * dt; e.wobble += e.wobbleV * dt;
+
+  if (e.dead) {
+    e.deadT += dt;   // stays down until the next reset
+  } else if (e.broken) {
+    e.brokenT -= dt;
+    if (e.brokenT <= 0) { e.broken = false; e.posture = 0; e.ai = 'chase'; e.aiT = 0; e.cooldown = 0.6; }
+  } else {
+    if (e.postureDelay > 0) e.postureDelay -= dt;
+    else e.posture = Math.max(0, e.posture - T.posture.recoveryPerSecond * dt);
+    e.aiT += dt; e.cooldown = Math.max(0, e.cooldown - dt);
+    if (e.ai === 'patrol') enemyPatrol(e, dt);
+    else if (e.ai === 'notice') {
+      e.rot = turnToward(e.rot, angleOf(player.pos.x - e.pos.x, player.pos.z - e.pos.z), T.turnSpeed * dt);
+      if (e.aiT >= CONFIG.enemies.noticeTime) { e.ai = 'chase'; e.aiT = 0; e.cooldown = Math.random() * 0.5; }
+    }
+    else if (e.ai === 'chase') enemyChase(e, dt);
+    else if (e.ai === 'attack') enemyAttack(e, dt);
+    else if (e.ai === 'flinch') { if (e.aiT >= e.flinchDur) { e.ai = 'chase'; e.aiT = 0; } }
+    else if (e.ai === 'return') enemyReturn(e, dt);
+  }
+  updateEnemyVisual(e, dt);
+}
+
+// Walk toward a point; returns true on arrival.
+function enemyWalkTo(e, x, z, speed, dt) {
+  const dx = x - e.pos.x, dz = z - e.pos.z, d = Math.hypot(dx, dz);
+  if (d < 0.25) return true;
+  e.rot = turnToward(e.rot, angleOf(dx, dz), e.C.turnSpeed * dt);
+  const step = Math.min(d, speed * dt);
+  moveEnemyBy(e, dx / d * step, dz / d * step);
+  return false;
+}
+
+function enemyPatrol(e, dt) {
+  const T = e.C;
+  if (enemySees(e)) { enemyNotice(e); return; }
+  const wp = e.path[e.pathIdx];
+  if (!enemyWalkTo(e, wp[0], wp[1], T.patrolSpeed, dt)) return;
+  if (e.path.length > 1) {
+    e.waitT -= dt;
+    if (e.waitT <= 0) { e.pathIdx = (e.pathIdx + 1) % e.path.length; e.waitT = T.patrolPause; }
+  } else e.rot = turnToward(e.rot, e.homeRot, 2 * dt);
+}
+
+function enemyReturn(e, dt) {
+  const T = e.C, wp = e.path[e.pathIdx];
+  // Posture settles on the way home; a player close to the post is noticed again.
+  if (enemySees(e) && Math.hypot(player.pos.x - e.home.x, player.pos.z - e.home.z) < T.leashRange * 0.7) { enemyNotice(e); return; }
+  if (enemyWalkTo(e, wp[0], wp[1], T.patrolSpeed * CONFIG.enemies.returnSpeedFactor, dt)) { e.ai = 'patrol'; e.aiT = 0; e.waitT = T.patrolPause; }
+}
+
+function enemyChase(e, dt) {
+  const E = CONFIG.enemies, T = e.C, p = player;
+  if (p.state === 'dead') { enemyStartReturn(e); return; }
+  if (Math.hypot(e.pos.x - e.home.x, e.pos.z - e.home.z) > T.leashRange) { enemyStartReturn(e); return; }
+  const dx = p.pos.x - e.pos.x, dz = p.pos.z - e.pos.z, dP = Math.hypot(dx, dz) || 1e-4;
+  if (dP > T.loseRange) { e.loseT += dt; if (e.loseT >= T.loseTime) { enemyStartReturn(e); return; } } else e.loseT = 0;
+  const toP = angleOf(dx, dz), ux = dx / dP, uz = dz / dP;
+  e.rot = turnToward(e.rot, toP, T.turnSpeed * dt);
+
+  // Take an attacker slot when one is free; everyone else keeps their distance and circles.
+  if (!e.engaged && e.cooldown <= 0 && enemies.filter(o => o.engaged && !o.dead).length < E.maxAttackers) {
+    e.engaged = true; e.engagedT = 0; e.plan = enemyPickPlan(e, dP);
+  }
+  if (e.engaged) {
+    e.engagedT += dt;
+    let a = T.attacks[e.plan];
+    if (dP < a.minRange) { e.plan = enemyPickPlan(e, dP); a = T.attacks[e.plan]; }
+    if (dP <= a.maxRange) {
+      if (Math.abs(angDiff(toP, e.rot)) < 25 * DEG && impactGapOk(e, a.windup)) { enemyStartAttack(e, e.plan); return; }
+    } else moveEnemyBy(e, ux * T.chaseSpeed * dt, uz * T.chaseSpeed * dt);
+    if (e.engagedT > E.engageTimeout) { e.engaged = false; e.cooldown = 1; }
+  } else if (dP > E.standoffRange + 1.2) {
+    moveEnemyBy(e, ux * T.chaseSpeed * dt, uz * T.chaseSpeed * dt);
+  } else if (dP < E.standoffRange - 1.0) {
+    const v = T.chaseSpeed * E.strafeSpeedFactor; moveEnemyBy(e, -ux * v * dt, -uz * v * dt);
+  } else {
+    e.strafeT -= dt;
+    if (e.strafeT <= 0) { e.strafeDir = Math.random() < 0.5 ? -1 : 1; e.strafeT = 1.5 + Math.random() * 2.5; }
+    const v = T.chaseSpeed * E.strafeSpeedFactor * e.strafeDir; moveEnemyBy(e, uz * v * dt, -ux * v * dt);
+  }
+}
+
+// windup (turns toward the player until trackUntil, then the direction is fixed) -> active -> recovery.
+function enemyAttack(e, dt) {
+  const a = e.attack, T = e.C;
+  e.phaseT += dt;
+  if (e.phase === 'windup') {
+    if (e.phaseT < a.windup * a.trackUntil && player.state !== 'dead')
+      e.rot = turnToward(e.rot, angleOf(player.pos.x - e.pos.x, player.pos.z - e.pos.z), T.turnSpeed * dt);
+    if (e.phaseT >= a.windup) { e.phase = 'active'; e.phaseT = 0; Sfx.swing(T.scale > 1.1); }
+  } else if (e.phase === 'active') {
+    if (a.lunge > 0) { const v = a.lunge / a.active; moveEnemyBy(e, Math.sin(e.rot) * v * dt, Math.cos(e.rot) * v * dt); }
+    if (!e.swingDone) e.swingDone = resolveSwingOnPlayer(e, a);
+    if (e.phaseT >= a.active) {
+      const c = a.chain && T.attacks[a.chain];
+      if (c && player.state !== 'dead' && Math.random() < a.chainChance && impactGapOk(e, c.windup)) enemyStartAttack(e, a.chain);
+      else { e.phase = 'recovery'; e.phaseT = 0; }
+    }
+  } else if (e.phaseT >= a.recovery) {
+    enemyCancelAttack(e);
+    e.cooldown = lerp(T.attackCooldown[0], T.attackCooldown[1], Math.random());
+    e.ai = 'chase'; e.aiT = 0;
+  }
+}
+
+function updateEnemyVisual(e, dt) {
+  const a = e.attack, attacking = !!a && e.ai === 'attack' && !e.dead && !e.broken;  // must be a real boolean for .visible
+  if (e.dead && e.deadT > CONFIG.enemies.corpseTime) e.root.visible = false;
+  e.root.position.copy(e.pos); e.root.rotation.y = e.rot;
+
+  // Weapon pose and body lean
+  let lean = 0, glow = 0;
+  const P = e.pose, mix = (from, to, k) => { P.x = lerp(from.x, to.x, k); P.y = lerp(from.y, to.y, k); P.z = lerp(from.z, to.z, k); };
+  if (attacking) {
+    const S = SWINGS[a.swing];
+    if (e.phase === 'windup') { const k = e.phaseT / a.windup; mix(e.poseFrom, S.wind, smooth(Math.min(1, k * 1.6))); lean = -0.15 * Math.min(1, k * 1.6); glow = 0.3 + k; }
+    else if (e.phase === 'active') { mix(S.wind, S.end, clamp(e.phaseT / a.active, 0, 1)); lean = 0.25; glow = 1.6; }
+    else { const k = smooth(e.phaseT / a.recovery); mix(S.end, WEAPON_IDLE, k); lean = 0.25 * (1 - k); }
+  } else { const k = Math.min(1, 10 * dt); mix(P, WEAPON_IDLE, k); }
+  if (e.ai === 'flinch' && !e.dead) lean = -0.3 * (1 - clamp(e.aiT / (e.flinchDur || 1), 0, 1));
+  e.weaponPivot.rotation.x = e.broken || e.dead ? 0.3 : P.x; e.weaponPivot.rotation.y = P.y;
+  e.weaponPivot.position.z = e.pivotBase.z + P.z;
+  e.weaponMat.emissive.setRGB(glow * 0.9, glow * 0.28, glow * 0.05);
+
+  const slump = e.dead ? smooth(e.deadT / 0.5) * 1.5 : e.broken ? 0.55 : 0;
+  e.tilt.rotation.x = slump + lean + e.wobble * 0.5 * Math.cos(e.wobbleDir);
+  e.tilt.rotation.z = e.wobble * 0.5 * Math.sin(e.wobbleDir);
+  e.tilt.position.y = (e.broken ? -0.25 : 0) + Math.abs(Math.sin(e.walkT * 3.2)) * 0.05;
+  e.mat.emissive.setRGB(e.flash, e.flash * 0.9, e.flash * 0.7);
+
+  // Ground telegraph: follows the enemy during the windup, stays put during the blow.
+  for (const name in e.fans) {
+    const f = e.fans[name], on = attacking && e.attackName === name && e.phase !== 'recovery';
+    f.outline.visible = f.fill.visible = on;
+    if (!on) continue;
+    if (e.phase === 'windup') {
+      f.outline.position.set(e.pos.x, 0.03, e.pos.z); f.fill.position.set(e.pos.x, 0.04, e.pos.z);
+      f.outline.rotation.y = f.fill.rotation.y = e.rot;
+      f.fill.scale.setScalar(Math.max(0.001, e.phaseT / a.windup));
+      f.outline.material.opacity = 0.35; f.fill.material.opacity = 0.35;
+    } else { f.fill.scale.setScalar(1); f.outline.material.opacity = 0.6; f.fill.material.opacity = 0.75; }
+  }
+}
+
+/* ===== 9. COMBAT ========================================================== */
+const fx = { hitStop: 0, shake: 0 };
+
+function inFan(origin, facing, reach, halfAngle, targetPos, targetRadius) {
+  const dx = targetPos.x - origin.x, dz = targetPos.z - origin.z, d = Math.hypot(dx, dz);
+  if (d - targetRadius > reach) return false;
+  if (d < targetRadius + 0.2) return true;
+  return Math.abs(angDiff(angleOf(dx, dz), facing)) <= halfAngle + Math.asin(Math.min(1, targetRadius / d));
+}
+
+// Player swing: each target is hit at most once per swing.
+function resolvePlayerSwing() {
+  const a = player.attack, heavy = player.attackKind === 'heavy';
+  for (const d of targets) {
+    if (d.dead || player.hitSet.has(d)) continue;
+    if (!inFan(player.pos, player.rot, a.reach, a.arcDeg * DEG, d.pos, d.C.radius)) continue;
+    player.hitSet.add(d);
+    damageTarget(d, a, heavy);
+  }
+}
+
+// A hit on a posture-broken target is a critical hit: multiplied damage, and it ends the break.
+function damageTarget(d, a, heavy) {
+  const C = d.C, F = CONFIG.feel, crit = d.broken;
+  const dmg = crit ? Math.round(a.damage * CONFIG.combat.critMultiplier) : a.damage;
+  d.hp = Math.max(0, d.hp - dmg);
+  d.flash = 1; d.wobbleV += heavy || crit ? 5 : 2.8;
+  d.wobbleDir = angDiff(angleOf(d.pos.x - player.pos.x, d.pos.z - player.pos.z), d.rot);
+  Hud.popup(String(dmg), d.pos, d.labelHeight - 0.15, crit ? 'dmg crit' : 'dmg');
+  if (crit) Hud.popup('Kritischer Treffer', d.pos, d.labelHeight + 0.35, 'note');
+  Sfx.hit(heavy || crit);
+  fx.hitStop = Math.max(fx.hitStop, crit ? F.hitStopCrit : heavy ? F.hitStopHeavy : F.hitStopLight);
+  fx.shake = Math.max(fx.shake, crit ? F.shakeCrit : heavy ? F.shakeHeavy : F.shakeLight);
+  if (d.hp <= 0) {
+    d.dead = true; d.deadT = 0; d.broken = false;
+    if (d.kind === 'enemy') { enemyCancelAttack(d); d.ai = 'dead'; }
+    if (cam.lockTarget === d) Cam.onTargetLost();
+    return;
+  }
+  let brokeNow = false;
+  if (crit) {
+    d.broken = false; d.brokenT = 0; d.posture = 0; d.postureDelay = 0; d.phase = 'idle'; d.phaseT = 0;
+  } else {
+    // Posture fills with posture damage, breaks when full, then starts empty again.
+    d.posture = Math.min(C.posture.max, d.posture + a.postureDamage);
+    d.postureDelay = C.posture.recoveryDelay;
+    if (d.posture >= C.posture.max) {
+      d.broken = true; d.brokenT = C.posture.breakDuration; d.phase = 'idle'; d.phaseT = 0; brokeNow = true;
+      Hud.popup('Haltung gebrochen', d.pos, d.labelHeight + 0.35, 'note'); Sfx.postureBreak();
+    }
+  }
+  if (d.kind === 'enemy') onEnemyHit(d, crit, brokeNow);
+}
+
+// A swing against the player (dummy or enemy). Returns true once it is resolved: on the first
+// active frame in which the player is inside the fan, whether the blow lands or is dodged.
+function resolveSwingOnPlayer(src, S) {
+  const p = player;
+  if (p.state === 'dead') return true;
+  if (!inFan(src.pos, src.rot, S.reach, S.arcDeg * DEG, p.pos, CONFIG.player.radius)) return false;
+  if (p.invulnerable) { Hud.popup('Ausgewichen', p.pos, 2.2, 'note'); Sfx.evade(); return true; }
+  p.hp = Math.max(0, p.hp - S.damage);
+  Hud.popup('-' + S.damage, p.pos, 2.2, 'dmg hurt');
+  Sfx.hurt();
+  fx.hitStop = Math.max(fx.hitStop, CONFIG.feel.hitStopHurt); fx.shake = Math.max(fx.shake, CONFIG.feel.shakeHurt);
+  p.buffer = null;
+  if (p.hp <= 0) { setPlayerState('dead'); p.vel.set(0, 0, 0); Cam.release(); Sfx.death(); return true; }
+  setPlayerState('stagger');
+  const dx = p.pos.x - src.pos.x, dz = p.pos.z - src.pos.z, dd = Math.hypot(dx, dz) || 1;
+  p.vel.set(dx / dd * 6, 0, dz / dd * 6);
+  return true;
+}
+
+/* ===== 10. CAMERA ========================================================= */
+const cam = { yaw: 0, pitch: 18 * DEG, focus: new THREE.Vector3(SPAWN.x, CONFIG.camera.followHeight, SPAWN.z), lockTarget: null, recenter: null };
+const _v = new THREE.Vector3();
+
+const Cam = {
+  candidates() {
+    const C = CONFIG.camera, out = [];
+    const f = angleOf(-Math.sin(cam.yaw), -Math.cos(cam.yaw));
+    for (const d of targets) {
+      if (d.dead) continue;
+      const dist = dist2D(d.pos, player.pos);
+      if (dist > C.lockOnRange) continue;
+      const ang = Math.abs(angDiff(angleOf(d.pos.x - camera.position.x, d.pos.z - camera.position.z), f));
+      if (ang > C.lockOnMaxAngleDeg * DEG) continue;
+      out.push({ d, score: ang / (C.lockOnMaxAngleDeg * DEG) + C.lockOnDistanceWeight * dist / C.lockOnRange });
+    }
+    return out.sort((a, b) => a.score - b.score);
+  },
+  toggle() {
+    if (cam.lockTarget) { cam.lockTarget = null; return; }
+    const c = this.candidates();
+    if (c.length) cam.lockTarget = c[0].d;
+    else cam.recenter = angleOf(-Math.sin(player.rot), -Math.cos(player.rot)); // nothing to lock: swing behind the player
+  },
+  release() { cam.lockTarget = null; },
+  onTargetLost() { const c = this.candidates().filter(x => x.d !== cam.lockTarget); cam.lockTarget = c.length ? c[0].d : null; },
+  // dir: -1 = next target to the left on screen, +1 = to the right.
+  switchTarget(dir) {
+    if (!cam.lockTarget) return;
+    const sx = d => { _v.set(d.pos.x, d.lockHeight, d.pos.z).project(camera); return _v.z < 1 ? _v.x : null; };
+    const cur = sx(cam.lockTarget); if (cur === null) return;
+    let best = null, bestDx = Infinity;
+    for (const d of targets) {
+      if (d === cam.lockTarget || d.dead || dist2D(d.pos, player.pos) > CONFIG.camera.lockOnRange) continue;
+      const x = sx(d); if (x === null) continue;
+      const dx = (x - cur) * dir;
+      if (dx > 0 && dx < bestDx) { bestDx = dx; best = d; }
+    }
+    if (best) cam.lockTarget = best;
+  },
+  update(dt, inp) {
+    const C = CONFIG.camera, t = cam.lockTarget;
+    if (t && (t.dead || dist2D(t.pos, player.pos) > C.lockOnBreakRange)) cam.lockTarget = null;
+    if (cam.lockTarget) {
+      const lt = cam.lockTarget, dx = lt.pos.x - player.pos.x, dz = lt.pos.z - player.pos.z;
+      if (Math.hypot(dx, dz) > 0.6) cam.yaw += angDiff(Math.atan2(-dx, -dz), cam.yaw) * Math.min(1, C.lockOnTurnSpeed * dt);
+      cam.pitch += (C.lockOnPitchDeg * DEG - cam.pitch) * Math.min(1, C.lockOnTurnSpeed * dt);
+      cam.recenter = null;
+    } else {
+      if (inp.lookX || inp.lookY) cam.recenter = null;
+      cam.yaw -= inp.lookX; cam.pitch += inp.lookY;
+      if (cam.recenter !== null) {
+        cam.yaw += angDiff(cam.recenter, cam.yaw) * Math.min(1, 10 * dt);
+        if (Math.abs(angDiff(cam.recenter, cam.yaw)) < 0.01) cam.recenter = null;
+      }
+    }
+    cam.pitch = clamp(cam.pitch, C.pitchMinDeg * DEG, C.pitchMaxDeg * DEG);
+    _v.set(player.pos.x, C.followHeight, player.pos.z);
+    cam.focus.lerp(_v, 1 - Math.exp(-C.followSpeed * dt));
+    const cp = Math.cos(cam.pitch);
+    camera.position.set(cam.focus.x + Math.sin(cam.yaw) * cp * C.distance, Math.max(0.3, cam.focus.y + Math.sin(cam.pitch) * C.distance), cam.focus.z + Math.cos(cam.yaw) * cp * C.distance);
+    camera.lookAt(cam.focus);
+    if (fx.shake > 0) {
+      camera.position.x += (Math.random() - 0.5) * fx.shake; camera.position.y += (Math.random() - 0.5) * fx.shake;
+      fx.shake = Math.max(0, fx.shake - dt * 0.9);
+    }
+    camera.updateMatrixWorld();
+  },
+};
+
+/* ===== 11. HUD ============================================================ */
+const Hud = (() => {
+  const $ = id => document.getElementById(id);
+  const hpFill = $('hpFill'), stFill = $('stFill'), stBar = $('stBar'), stateText = $('stateText'), help = $('help');
+  const floats = $('floats'), lockDot = $('lockDot'), death = $('death');
+  const pops = [];
+  let showHelp = true;
+  const STATE_NAMES = { move: 'Bewegung', dodge: 'Rolle', attack: 'Angriff', stagger: 'Getroffen', dead: 'Gefallen' };
+  const PHASE_NAMES = { windup: 'Ausholen', active: 'Treffer', recovery: 'Erholung' };
+
+  function project(x, y, z) {
+    _v.set(x, y, z).project(camera);
+    return { x: (_v.x * 0.5 + 0.5) * window.innerWidth, y: (-_v.y * 0.5 + 0.5) * window.innerHeight, ok: _v.z < 1 && _v.z > -1 };
+  }
+  function makeFloat(name) {
+    const el = document.createElement('div'); el.className = 'float';
+    el.innerHTML = '<span></span><div class="bar hp"><i></i></div><div class="bar po"><i></i></div>';
+    el.firstChild.textContent = name; floats.appendChild(el);
+    return { el, hp: el.querySelector('.hp > i'), po: el.querySelector('.po > i') };
+  }
+  function popup(text, pos, height, cls) {
+    const el = document.createElement('div'); el.className = 'pop ' + cls; el.textContent = text; floats.appendChild(el);
+    pops.push({ el, x: pos.x + (Math.random() - 0.5) * 0.4, y: height, z: pos.z, t: 0 });
+  }
+  function update(dt) {
+    const p = player;
+    hpFill.style.transform = `scaleX(${p.hp / CONFIG.player.health.max})`;
+    stFill.style.transform = `scaleX(${p.stamina / CONFIG.player.stamina.max})`;
+    stBar.classList.toggle('refused', p.staminaRefusedT > 0);
+    death.classList.toggle('on', p.state === 'dead');
+    help.style.display = showHelp ? '' : 'none';
+    stateText.style.display = showHelp ? '' : 'none';
+    if (showHelp) {
+      let s = STATE_NAMES[p.state];
+      if (p.state === 'attack') s += ` ${p.attackKind === 'heavy' ? 'schwer' : 'leicht'} · ${PHASE_NAMES[p.attackPhase] || ''}`;
+      if (p.invulnerable) s += ' · unverwundbar';
+      if (p.sprinting) s += ' · Sprint';
+      stateText.textContent = s + (cam.lockTarget ? `\nZiel: ${cam.lockTarget.name}` : '');
+    }
+    for (const d of targets) {
+      const far = dist2D(d.pos, player.pos) > 22, s = project(d.pos.x, d.labelHeight, d.pos.z);
+      if (d.dead || far || !s.ok) { d.ui.el.style.display = 'none'; continue; }
+      d.ui.el.style.display = ''; d.ui.el.style.transform = `translate(${s.x}px, ${s.y}px)`;
+      d.ui.el.classList.toggle('broken', d.broken);
+      d.ui.hp.style.transform = `scaleX(${d.hp / d.C.health.max})`;
+      d.ui.po.style.transform = `scaleX(${d.broken ? 1 : d.posture / d.C.posture.max})`;
+    }
+    const lt = cam.lockTarget;
+    if (lt) { const s = project(lt.pos.x, lt.lockHeight, lt.pos.z); lockDot.style.display = s.ok ? 'block' : 'none'; lockDot.style.transform = `translate(${s.x}px, ${s.y}px)`; }
+    else lockDot.style.display = 'none';
+    for (let i = pops.length - 1; i >= 0; i--) {
+      const q = pops[i]; q.t += dt;
+      if (q.t > 0.9) { q.el.remove(); pops.splice(i, 1); continue; }
+      const s = project(q.x, q.y + q.t * 0.9, q.z);
+      q.el.style.left = s.x + 'px'; q.el.style.top = s.y + 'px'; q.el.style.opacity = s.ok ? String(1 - q.t / 0.9) : '0';
+    }
+  }
+  return { makeFloat, popup, update, toggleHelp() { showHelp = !showHelp; } };
+})();
+
+/* ===== 12. MAIN =========================================================== */
+makeDummy('Übungspfahl', -3.5, -1.5, false);
+makeDummy('Übungspfahl', 0.5, -4.5, false);
+makeDummy('Schlagender Pfahl', 6.5, 0.5, true);
+dummies.forEach(resetDummy);
+for (const sp of CONFIG.enemies.spawns) makeEnemy(sp.type, sp.path, sp.facingDeg);
+
+function resetAll() {
+  const p = player;
+  p.pos.set(SPAWN.x, 0, SPAWN.z); p.vel.set(0, 0, 0); p.rot = SPAWN.rot;
+  p.hp = CONFIG.player.health.max; p.stamina = CONFIG.player.stamina.max; p.staminaDelay = 0;
+  p.buffer = null; p.sprintLocked = false; p.sprinting = false;
+  setPlayerState('move');
+  dummies.forEach(resetDummy); enemies.forEach(resetEnemy);
+  cam.lockTarget = null; cam.yaw = 0; cam.pitch = 18 * DEG; cam.recenter = null;
+}
+
+const overlay = document.getElementById('overlay');
+let started = false, paused = true;
+function begin(withLock) {
+  Sfx.init(); if (Sfx.ctx && Sfx.ctx.state === 'suspended') Sfx.ctx.resume().catch(() => {});
+  if (withLock) Input.requestLock();
+  started = true; paused = false; overlay.style.display = 'none';
+}
+overlay.addEventListener('click', () => begin(true));
+// Losing the pointer lock (Esc) pauses the game.
+document.addEventListener('pointerlockchange', () => {
+  if (started && !document.pointerLockElement) { paused = true; overlay.style.display = 'flex'; }
+});
+
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min((now - last) / 1000, 0.1); last = now;
+  const inp = Input.poll(dt);
+  if (paused && inp.padActive) begin(false);
+  if (!paused) {
+    for (const a of inp.actions) {
+      if (a === 'lock') Cam.toggle();
+      else if (a === 'targetLeft') Cam.switchTarget(-1);
+      else if (a === 'targetRight') Cam.switchTarget(1);
+      else if (a === 'reset') resetAll();
+      else if (a === 'help') Hud.toggleHelp();
+      else if (a === 'mute') Sfx.muted = !Sfx.muted;
+    }
+    // Hit stop freezes the simulation for a few frames; the camera keeps running.
+    let simDt = dt;
+    if (fx.hitStop > 0) { fx.hitStop -= dt; simDt = 0; inp.actions.forEach(a => { if (a === 'dodge' || a === 'light' || a === 'heavy') { player.buffer = a; player.bufferT = CONFIG.player.movement.inputBufferTime; } }); }
+    // Fixed-size substeps keep the timing identical on slow machines.
+    while (simDt > 1e-6) {
+      const h = Math.min(simDt, 1 / 60); simDt -= h;
+      updatePlayer(h, inp);
+      for (const d of dummies) updateDummy(d, h);
+      for (const e of enemies) updateEnemy(e, h);
+      inp.actions = [];
+      if (fx.hitStop > 0) break;
+    }
+    Cam.update(dt, inp);
+    Hud.update(dt);
+  } else {
+    Cam.update(dt, { lookX: 0, lookY: 0 });
+    Hud.update(0);
+  }
+  renderer.render(scene, camera);
+}
+updatePlayerVisual();
+requestAnimationFrame(frame);
+
+// Handle for tuning from the browser console, e.g. game.CONFIG.player.dodge.distance = 5
+window.game = { CONFIG, player, dummies, enemies, cam, resetAll };
+</script>
+</body>
+</html>
