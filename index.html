@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aschenmark – Kampfprototyp</title>
-<meta name="claude:search" content="Aschenmark: ein spielbares Third-Person-Action-RPG im Browser mit einfachen 3D-Formen. Man erkundet das offene Gebiet Die Aschenmark mit Ruinendorf, Nebenwegen, Inschriften und Fundstücken, sucht den Schlüssel und steigt in den Dungeon Die Schlackenkehle hinab bis vor das Glutportal. Kampf mit Ausdauer, Ausweichrolle, Zielerfassung und Haltungsleisten gegen angekündigte Hiebe, Rastfeuer als Checkpoints, Asche als Währung, die beim Tod liegen bleibt. Düstere Aschelandschaft, Steuerung mit Tastatur und Maus oder Gamepad. Soulslike.">
+<meta name="claude:search" content="Aschenmark: ein spielbares Third-Person-Action-RPG im Browser mit einfachen 3D-Formen. Man erkundet das offene Gebiet Die Aschenmark mit Ruinendorf, Nebenwegen, Inschriften und Fundstücken, sucht den Schlüssel und steigt in den Dungeon Die Schlackenkehle hinab bis vor das Glutportal. Kampf mit Ausdauer, Ausweichrolle, Schildblock, Parade, kritischem Stoß, Zielerfassung und Haltungsleisten gegen angekündigte Hiebe, Rastfeuer als Checkpoints, Asche als Währung, die beim Tod liegen bleibt. Düstere Aschelandschaft, Steuerung mit Tastatur und Maus oder Gamepad. Soulslike.">
 <style>
   html, body { margin: 0; height: 100%; background: #0b0a0c; overflow: hidden; color: #d8d2c4;
     font-family: Georgia, "Times New Roman", serif; user-select: none; -webkit-user-select: none; }
@@ -37,6 +37,7 @@
   .pop.hurt { color: #ff6a55; }
   .pop.heal { color: #8fd07a; }
   .pop.crit { color: #ffd766; font-size: 22px; }
+  .pop.parry { color: #bfe4ff; letter-spacing: .15em; text-transform: uppercase; font-size: 17px; }
   .pop.note { color: #c9a45c; letter-spacing: .15em; text-transform: uppercase; font-size: 14px; }
   #death { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(20,0,0,0);
     font-size: clamp(22px, 4.2vw, 48px); letter-spacing: .2em; color: #8e2a22; text-align: center; opacity: 0; transition: opacity 1s, background 1s; }
@@ -94,7 +95,9 @@
       <tr><td>Shift</td><td>Sprinten (halten)</td></tr>
       <tr><td>Leertaste</td><td>Ausweichrolle</td></tr>
       <tr><td>Linke Maus</td><td>Leichter Angriff</td></tr>
-      <tr><td>Rechte Maus</td><td>Schwerer Angriff</td></tr>
+      <tr><td>Shift + Linke Maus</td><td>Schwerer Angriff</td></tr>
+      <tr><td>Rechte Maus</td><td>Blocken (halten), Parieren (im letzten Moment heben)</td></tr>
+      <tr><td>Linke Maus</td><td>Kritischer Stoß, nah an gebrochener Haltung</td></tr>
       <tr><td>Q / Mausrad-Klick</td><td>Ziel erfassen / lösen</td></tr>
       <tr><td>Mausrad</td><td>Ziel wechseln</td></tr>
       <tr><td>E</td><td>Rasten, aufheben, lesen, öffnen</td></tr>
@@ -107,6 +110,7 @@
     <table>
       <tr><td>B / Kreis</td><td>tippen: Rolle, halten: Sprint</td></tr>
       <tr><td>RB / RT</td><td>Leicht / Schwer</td></tr>
+      <tr><td>LB</td><td>Blocken, Parieren</td></tr>
       <tr><td>A / Kreuz</td><td>Rasten, aufheben, lesen, öffnen</td></tr>
       <tr><td>X / Quadrat</td><td>Aschenkrug (heilen)</td></tr>
       <tr><td>Select</td><td>Fundstücke</td></tr>
@@ -150,10 +154,10 @@ if (typeof THREE === 'undefined') { document.getElementById('error').style.displ
      1b. TEXTS   – every game text (lore, inscriptions, item descriptions, UI messages)
      5. WORLD    – renderer, scene, light, ground height (terrainY / groundY / ceilingY), terrain mesh
      5b. LEVEL   – colliders, the open area, the dungeon with its stairs and ceiling, pickups, inscriptions, doors
-     6. PLAYER   – figure helpers, sword fighter model, state machine: move, dodge, attack, drink, rest, stagger, dead
+     6. PLAYER   – figure helpers, sword fighter model, state machine: move (with shield block), dodge, attack, crit, drink, rest, stagger, dead
      7. DUMMIES  – training dummies, health + posture, telegraphed swing
      8. ENEMIES  – skeleton warriors, AI (patrol, notice, chase, attack, return), collapse into a bone pile and return
-     9. COMBAT   – hit resolution in both directions, critical hits, hit stop
+     9. COMBAT   – hit resolution in both directions, block, parry, critical strike, hit stop
     10. CHECKPOINTS – rest fires, ash (currency), death and return, healing flask
     11. CAMERA   – orbit camera, lock-on, target switching
     12. HUD      – bars, floating target bars, popups, prompts, death screen
@@ -182,6 +186,26 @@ const CONFIG = {
       heavy: { damage: 45, postureDamage: 40, staminaCost: 30, windup: 0.60, active: 0.20, recovery: 0.60, lungeSpeed: 3.0, reach: 2.6, arcDeg: 45, swing: 'overhead' },
     },
     hitStagger: 0.35,   // (new) time the player cannot act after being hit
+    // (new) Shield. Proposed start values, not yet confirmed by Ralph.
+    block: {
+      arcDeg: 75,             // the shield covers this angle to each side of the facing
+      damageReduction: 0.8,   // share of the damage a blocked blow loses
+      staminaPerDamage: 1.0,  // stamina cost of a blocked blow = its damage x this
+      moveSpeedFactor: 0.6,   // walking speed with the shield up; no sprinting
+      regenFactor: 0.5,       // stamina regeneration with the shield up
+      pushback: 2.5,          // speed at which a blocked blow shoves the player back
+      // Guard break: a blocked blow that costs more stamina than is left. It is still reduced,
+      // but the player staggers this long instead of hitStagger.
+      guardBreakStagger: 1.2,
+      parry: {
+        // mode 'timedBlock': raising the shield opens the window; raised too early it is a plain block.
+        mode: 'timedBlock',
+        window: 0.18,         // time after the block input is pressed in which a blow is parried
+        cooldown: 0.6,        // raising the shield again sooner than this opens no new window
+        postureDamage: 60,    // posture damage to the parried attacker
+        stunTime: 1.2,        // the attacker reels this long if its posture holds
+      },
+    },
     respawnDelay: 3.2,  // (new) time from death to waking at the rest fire
   },
   flask: { // (new) healing flask; refilled by resting
@@ -223,8 +247,20 @@ const CONFIG = {
     },
   },
   combat: { // (new)
-    critMultiplier: 2.5,  // damage factor for a hit on a posture-broken target; the hit ends the break
+    critMultiplier: 2.5,  // only with crit.trigger 'anyHit': damage factor for any hit on a posture-broken target
     critRecover: 0.7,     // time an enemy needs to get back up after a critical hit
+    // (new) Critical strike. Proposed start values, not yet confirmed by Ralph.
+    crit: {
+      // trigger 'light': a light attack close to a posture-broken target becomes the critical strike;
+      // other hits on a broken target do normal damage and leave the break running.
+      // trigger 'anyHit': the earlier rule, every hit on a broken target is critical.
+      trigger: 'light',
+      range: 2.2,           // gap between player and target (surface to surface) within which it starts
+      arcDeg: 100,          // the target must be within this angle of the player's facing, unless it is locked on
+      damageFactor: 3.5,    // damage = light attack damage x this
+      windup: 0.35, duration: 0.95,   // the blow lands after windup; the player is invulnerable for the whole duration
+      standOff: 0.5,        // gap to the target at which the player plants the thrust
+    },
   },
   enemies: { // (new) everything in this block is a first guess
     maxAttackers: 2,       // how many enemies may press the attack at once; the rest circle
@@ -262,6 +298,7 @@ const CONFIG = {
         // reach/arcDeg: hit fan like the player's. lunge: metres moved forward during the active phase.
         // minRange/maxRange: distance at which the attack is started. trackUntil: share of the windup
         // during which the enemy still turns toward the player; after that the direction is fixed.
+        // parryable: false makes a blow that can be blocked but not parried (none yet).
         attacks: {
           slash:     { damage: 16, windup: 0.60, active: 0.15, recovery: 0.60, reach: 2.5, arcDeg: 60, lunge: 0.5, minRange: 0, maxRange: 2.3, trackUntil: 0.6, swing: 'sweep', chain: 'backslash', chainChance: 0.5 },
           backslash: { damage: 16, windup: 0.50, active: 0.15, recovery: 0.75, reach: 2.5, arcDeg: 60, lunge: 0.5, minRange: 0, maxRange: 2.3, trackUntil: 0.5, swing: 'backsweep', chainOnly: true },
@@ -309,8 +346,8 @@ const CONFIG = {
     returnTimeout: 14,     // (new) an enemy that cannot find its way home is put back after this time
   },
   feel: { // (new) juice, all safe to tune
-    hitStopLight: 0.05, hitStopHeavy: 0.10, hitStopHurt: 0.08, hitStopCrit: 0.14,
-    shakeLight: 0.06, shakeHeavy: 0.16, shakeHurt: 0.28, shakeCrit: 0.22,
+    hitStopLight: 0.05, hitStopHeavy: 0.10, hitStopHurt: 0.08, hitStopCrit: 0.14, hitStopBlock: 0.04, hitStopParry: 0.12,
+    shakeLight: 0.06, shakeHeavy: 0.16, shakeHurt: 0.28, shakeCrit: 0.22, shakeBlock: 0.1, shakeParry: 0.14,
   },
   items: { // (new) effects of found items. Supported: maxStamina, flaskCharges, ashGain (share, 0.2 = +20 %)
     secretCharm: { effect: { maxStamina: 20 } },   // decided by Ralph
@@ -532,6 +569,7 @@ const TEXT = {
   inventory: 'Fundstücke', inventoryHint: 'I / Tab schließt', flaskLabel: 'Aschenkrug',
   effects: { maxStamina: n => '+' + n + ' maximale Ausdauer', flaskCharges: n => '+' + n + ' Ladung Aschenkrug', ashGain: n => '+' + Math.round(n * 100) + ' % Asche von Gegnern' },
   shattered: 'Zerschlagen', crit: 'Kritischer Treffer', postureBroken: 'Haltung gebrochen', evaded: 'Ausgewichen',
+  parried: 'Pariert', guardBroken: 'Deckung gebrochen',
 };
 
 /* ===== 2. UTIL ============================================================ */
@@ -575,6 +613,9 @@ const Sfx = {
   collapse() { this.tone(180, 60, 0.25, 'triangle', 0.12); for (let i = 0; i < 5; i++) setTimeout(() => this.noise(0.06, 1800 + Math.random() * 1800, 0.22), i * 70 + Math.random() * 40); },
   rise() { this.tone(70, 170, 0.9, 'sawtooth', 0.07); for (let i = 0; i < 6; i++) setTimeout(() => this.noise(0.05, 2200 + Math.random() * 1500, 0.16), i * 150); },
   shatter() { this.noise(0.25, 2600, 0.4); this.tone(240, 70, 0.18, 'square', 0.15); },
+  block() { this.tone(170, 80, 0.12, 'square', 0.2); this.noise(0.1, 700, 0.4); },
+  parry() { this.tone(1250, 1900, 0.22, 'triangle', 0.22); this.tone(2500, 2100, 0.3, 'sine', 0.1); this.noise(0.06, 3200, 0.35); },
+  guardBreak() { this.tone(200, 50, 0.35, 'sawtooth', 0.28); this.noise(0.25, 500, 0.45); },
   refuse() { this.tone(110, 90, 0.08, 'square', 0.08); },
   death() { this.tone(160, 30, 1.4, 'sawtooth', 0.25); },
   heal() { this.tone(330, 660, 0.35, 'sine', 0.16); this.tone(495, 990, 0.45, 'sine', 0.08); },
@@ -584,13 +625,13 @@ const Sfx = {
 
 /* ===== 4. INPUT =========================================================== */
 // poll() returns one snapshot per frame:
-//   moveX/moveY (camera space, length <= 1), sprint, lookX/lookY (radians this frame),
+//   moveX/moveY (camera space, length <= 1), sprint, block (held), lookX/lookY (radians this frame),
 //   actions: ['dodge' | 'light' | 'heavy' | 'heal' | 'interact' | 'inventory' | 'lock' | 'targetLeft' | 'targetRight' | 'reset' | 'help' | 'mute']
 const Input = (() => {
   const keys = new Set();
   let actions = [];
   let mouseDX = 0, mouseDY = 0;
-  let pointerLocked = false;
+  let pointerLocked = false, mouseBlock = false;
   const pad = { prev: [], bHeld: 0, flick: 0 };
   const canvas = document.getElementById('view');
   const KEY_ACTIONS = { Space: 'dodge', KeyQ: 'lock', KeyR: 'reset', KeyH: 'help', KeyM: 'mute', ArrowLeft: 'targetLeft', ArrowRight: 'targetRight', KeyJ: 'light', KeyK: 'heavy', KeyE: 'interact', KeyF: 'heal', KeyI: 'inventory', Tab: 'inventory' };
@@ -602,13 +643,15 @@ const Input = (() => {
     if (KEY_ACTIONS[e.code]) actions.push(KEY_ACTIONS[e.code]);
   });
   window.addEventListener('keyup', e => keys.delete(e.code));
-  window.addEventListener('blur', () => keys.clear());
+  window.addEventListener('blur', () => { keys.clear(); mouseBlock = false; });
+  // Left: light attack, with Shift the heavy one. Right: hold to block.
   canvas.addEventListener('mousedown', e => {
     e.preventDefault();
-    if (e.button === 0) actions.push('light');
-    else if (e.button === 2) actions.push('heavy');
+    if (e.button === 0) actions.push(e.shiftKey ? 'heavy' : 'light');
+    else if (e.button === 2) mouseBlock = true;
     else if (e.button === 1) actions.push('lock');
   });
+  window.addEventListener('mouseup', e => { if (e.button === 2) mouseBlock = false; });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   window.addEventListener('mousemove', e => { mouseDX += e.movementX || 0; mouseDY += e.movementY || 0; });
   window.addEventListener('wheel', e => { e.preventDefault(); actions.push(e.deltaY > 0 ? 'targetRight' : 'targetLeft'); }, { passive: false });
@@ -622,6 +665,7 @@ const Input = (() => {
     let mx = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
     let my = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
     let sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    let block = mouseBlock || keys.has('KeyL');
     let lookX = mouseDX * CONFIG.camera.mouseSensitivity, lookY = mouseDY * CONFIG.camera.mouseSensitivity;
     mouseDX = mouseDY = 0;
     let padActive = false;
@@ -637,6 +681,7 @@ const Input = (() => {
       // B / Circle: tap = dodge (on release), hold = sprint.
       if (b[1]) { pad.bHeld += dt; if (pad.bHeld > 0.22) sprint = true; }
       else { if (was[1] && pad.bHeld <= 0.22) actions.push('dodge'); pad.bHeld = 0; }
+      if (b[4]) block = true;
       if (down(5)) actions.push('light');
       if (down(7)) actions.push('heavy');
       if (down(0)) actions.push('interact');
@@ -653,7 +698,7 @@ const Input = (() => {
     }
     const len = Math.hypot(mx, my);
     if (len > 1) { mx /= len; my /= len; }
-    const out = { moveX: mx, moveY: my, sprint, lookX, lookY, actions, padActive };
+    const out = { moveX: mx, moveY: my, sprint, block, lookX, lookY, actions, padActive };
     actions = [];
     return out;
   }
@@ -1116,7 +1161,7 @@ function boneBetween(m, ax, ay, az, bx, by, bz) {
 const boxMesh = (mat, w, h, d) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
 
 // The player is a sword fighter: steel helmet and cuirass, a teal tabard, sword in the right hand
-// (-X), round shield on the left arm. Looks only; the shield has no rules yet.
+// (-X), round shield on the left arm.
 const PLAYER_LOOK = { steel: 0x7d8087, cloth: 0x2f6f70, leather: 0x4a3626, skin: 0xb89674, blade: 0xc9c5ba, wood: 0x5d4630 };
 
 function buildPlayerMesh() {
@@ -1157,7 +1202,7 @@ function buildPlayerMesh() {
   ball(swordPivot, M.steel, 0.045, 0, 0, -0.09);          // pommel
   upper.add(swordPivot);
   // Shield arm, pivot at the shoulder.
-  const shieldArm = new THREE.Group(); shieldArm.position.set(0.33, 0.6, 0); upper.add(shieldArm);
+  const shieldArm = new THREE.Group(); shieldArm.position.set(0.33, 0.6, 0); shieldArm.rotation.order = 'YXZ'; upper.add(shieldArm);
   const elbowL = [0.1, -0.27, -0.06], handL = [0.12, -0.34, 0.2];
   limb(shieldArm, M.steel, 0.065, [0, 0, 0], elbowL); limb(shieldArm, M.leather, 0.055, elbowL, handL);
   const shield = new THREE.Group(); shield.position.set(0.2, -0.3, 0.22); shield.rotation.y = -0.9;   // faces forward and left
@@ -1170,18 +1215,23 @@ function buildPlayerMesh() {
 
   root.traverse(o => { if (o.isMesh) o.castShadow = true; });
   scene.add(root);
-  return { root, body, upper, legs, shieldArm, swordPivot, mats: Object.values(M) };
+  return { root, body, upper, legs, shieldArm, shield, swordPivot, swordBase: swordPivot.position.clone(), shieldMats: [M.wood, M.cloth], mats: Object.values(M) };
 }
 
 const player = {
   pos: new THREE.Vector3(SPAWN.x, groundY(SPAWN.x, SPAWN.z), SPAWN.z), vel: new THREE.Vector3(), rot: SPAWN.rot,
-  state: 'move',            // move | dodge | attack | drink | rest | stagger | dead
+  state: 'move',            // move | dodge | attack | crit | drink | rest | stagger | dead
   t: 0,                     // time in the current state
   hp: CONFIG.player.health.max,
   ash: 0, flasks: CONFIG.flask.charges, drinkDone: false, restDone: false,
   stamina: CONFIG.player.stamina.max, staminaDelay: 0, staminaRefusedT: 0,
   sprinting: false, sprintLocked: false,
   invulnerable: false,
+  blocking: false, blockK: 0,       // shield is up (only in state move); blockK: 0..1 blend of the pose
+  parryT: 0, parryCooldown: 0, blockHeldT: 0,      // time left in the parry window; time until a new window can open
+  blockFlash: 0, parryFlash: 0,     // short visual kicks after a blocked / parried blow
+  staggerDur: CONFIG.player.hitStagger,
+  critTarget: null, critDone: false,
   attack: null, attackKind: '', attackPhase: '', hitSet: new Set(),
   walkT: 0,                 // distance walked, drives the stride
   dodgeDir: new THREE.Vector3(),
@@ -1199,7 +1249,10 @@ function spendStamina(cost) {
   return true;
 }
 
-function setPlayerState(s) { player.state = s; player.t = 0; player.invulnerable = false; player.attackPhase = ''; }
+function setPlayerState(s) {
+  player.state = s; player.t = 0; player.invulnerable = false; player.attackPhase = '';
+  player.blocking = false; player.parryT = 0; player.critTarget = null;
+}
 
 function movePlayerBy(dx, dz) {
   const p = player.pos; p.x += dx; p.z += dz;
@@ -1226,7 +1279,34 @@ function startDodge(moveDir) {
   Sfx.roll();
 }
 
+// The posture-broken target a critical strike would hit right now, or null.
+function findCritTarget() {
+  const K = CONFIG.combat.crit, p = player;
+  if (K.trigger !== 'light') return null;
+  let best = null, bestD = Infinity;
+  for (const d of targets) {
+    if (d.dead || !d.broken) continue;
+    const dx = d.pos.x - p.pos.x, dz = d.pos.z - p.pos.z, gap = Math.hypot(dx, dz) - d.C.radius - CONFIG.player.radius;
+    if (gap > K.range || sightBlocked(p.pos, d.pos)) continue;
+    if (d !== cam.lockTarget && Math.abs(angDiff(angleOf(dx, dz), p.rot)) > K.arcDeg * DEG) continue;
+    if (gap < bestD) { best = d; bestD = gap; }
+  }
+  return best;
+}
+
+// Critical strike: a fixed thrust into a posture-broken target. Costs no stamina; the player is
+// invulnerable until it ends, and the target stays broken until the blow lands.
+function startCrit(target) {
+  const K = CONFIG.combat.crit;
+  setPlayerState('crit');
+  player.critTarget = target; player.critDone = false; player.invulnerable = true;
+  target.brokenT = Math.max(target.brokenT, K.windup + 0.2);
+  player.rot = angleOf(target.pos.x - player.pos.x, target.pos.z - player.pos.z);
+  player.vel.set(0, 0, 0);
+}
+
 function startAttack(kind, moveDir) {
+  if (kind === 'light') { const t = findCritTarget(); if (t) { startCrit(t); return; } }
   const a = CONFIG.player.attacks[kind];
   if (!spendStamina(a.staminaCost)) return;
   setPlayerState('attack');
@@ -1259,7 +1339,10 @@ function updatePlayer(dt, inp) {
 
   // Stamina: regeneration starts regenDelay after the last spend.
   if (p.staminaDelay > 0) p.staminaDelay -= dt;
-  else if (p.state !== 'dead') p.stamina = Math.min(maxStamina(), p.stamina + P.stamina.regenPerSecond * dt);
+  else if (p.state !== 'dead') p.stamina = Math.min(maxStamina(), p.stamina + P.stamina.regenPerSecond * (p.blocking ? P.block.regenFactor : 1) * dt);
+  p.blockHeldT = inp.block ? p.blockHeldT + dt : 0;   // time since the block input was pressed; 0 on the first frame
+  p.parryT = Math.max(0, p.parryT - dt); p.parryCooldown = Math.max(0, p.parryCooldown - dt);
+  p.blockFlash = Math.max(0, p.blockFlash - dt * 5); p.parryFlash = Math.max(0, p.parryFlash - dt * 3);
 
   // Camera-relative move direction in world space.
   const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
@@ -1277,18 +1360,31 @@ function updatePlayer(dt, inp) {
       if (a === 'dodge') startDodge(_moveDir); else if (a === 'heal') startDrink(); else startAttack(a, _moveDir);
       if (p.state !== 'move') { updatePlayerVisual(); return; }
     }
+    // Shield: up for as long as the input is held. Raising it opens the parry window, unless it
+    // was raised only a moment ago (no parrying by hammering the button).
+    const B = P.block, wasBlocking = p.blocking;
+    p.blocking = !!inp.block;
+    if (p.blocking && !wasBlocking) {
+      // The window counts from the press, so a shield held through a swing or a stagger opens none.
+      if (p.parryCooldown <= 0 && B.parry.mode === 'timedBlock') p.parryT = Math.max(0, B.parry.window - p.blockHeldT);
+      p.parryCooldown = B.parry.cooldown;
+    }
+    if (!p.blocking) p.parryT = 0;
     // Sprint drains stamina; once it runs dry the key must be released before sprinting again.
-    p.sprinting = inp.sprint && moving && !p.sprintLocked && p.stamina > 0;
+    p.sprinting = inp.sprint && moving && !p.sprintLocked && p.stamina > 0 && !p.blocking;
     if (p.sprinting) {
       p.stamina = Math.max(0, p.stamina - M.sprintStaminaPerSecond * dt);
       p.staminaDelay = P.stamina.regenDelay;
       if (p.stamina <= 0) { p.sprintLocked = true; p.sprinting = false; }
     }
-    const speed = p.sprinting ? M.sprintSpeed : M.walkSpeed;
+    const speed = p.sprinting ? M.sprintSpeed : p.blocking ? M.walkSpeed * B.moveSpeedFactor : M.walkSpeed;
     steerPlayer(_moveDir.x * speed, _moveDir.z * speed, dt);
     // Facing: toward the lock target (strafing), otherwise toward the move direction.
+    // With the shield up and no lock the player faces where the camera looks, so the shield
+    // covers what is on screen.
     const lt = cam.lockTarget;
     if (lt && !p.sprinting) p.rot = turnToward(p.rot, angleOf(lt.pos.x - p.pos.x, lt.pos.z - p.pos.z), M.turnSpeed * dt);
+    else if (p.blocking) p.rot = turnToward(p.rot, angleOf(fx, fz), M.turnSpeed * dt);
     else if (moving) p.rot = turnToward(p.rot, angleOf(_moveDir.x, _moveDir.z), M.turnSpeed * dt);
   }
   else if (p.state === 'dodge') {
@@ -1315,7 +1411,21 @@ function updatePlayer(dt, inp) {
   else if (p.state === 'stagger') {
     const k = Math.exp(-8 * dt); p.vel.x *= k; p.vel.z *= k;
     movePlayerBy(p.vel.x * dt, p.vel.z * dt);
-    if (p.t >= P.hitStagger) { p.vel.set(0, 0, 0); setPlayerState('move'); }
+    if (p.t >= p.staggerDur) { p.vel.set(0, 0, 0); setPlayerState('move'); }
+  }
+  else if (p.state === 'crit') {
+    const K = CONFIG.combat.crit, d = p.critTarget;
+    p.invulnerable = true;
+    if (d && !p.critDone) {
+      if (d.dead) p.critDone = true;   // someone else finished it; the thrust goes into the air
+      else {
+        const dx = d.pos.x - p.pos.x, dz = d.pos.z - p.pos.z, gap = Math.hypot(dx, dz) - d.C.radius - P.radius;
+        p.rot = angleOf(dx, dz);
+        if (gap > K.standOff) { const v = Math.min(gap - K.standOff, 8 * dt); movePlayerBy(Math.sin(p.rot) * v, Math.cos(p.rot) * v); }
+        if (p.t >= K.windup) { p.critDone = true; Sfx.swing(true); damageTarget(d, { damage: Math.round(P.attacks.light.damage * K.damageFactor), postureDamage: 0 }, true, true); }
+      }
+    }
+    if (p.t >= K.duration) setPlayerState('move');
   }
   else if (p.state === 'drink') {
     const F = CONFIG.flask, speed = M.walkSpeed * F.moveSpeedFactor;
@@ -1343,7 +1453,7 @@ function updatePlayer(dt, inp) {
 function updatePlayerVisual() {
   const p = player, m = p.mesh, D = CONFIG.player.dodge;
   m.root.position.copy(p.pos); m.root.rotation.y = p.rot;
-  let rollX = 0, squash = 1, lean = 0, sx = SWORD_IDLE.x, sy = SWORD_IDLE.y, fall = 0, twist = 0, tuck = 0, shieldBack = 0, stride = 0;
+  let rollX = 0, squash = 1, lean = 0, sx = SWORD_IDLE.x, sy = SWORD_IDLE.y, sz = 0, fall = 0, twist = 0, tuck = 0, shieldBack = 0, stride = 0;
 
   if (p.state === 'dodge') {
     const k = clamp(p.t / D.duration, 0, 1);
@@ -1357,8 +1467,15 @@ function updatePlayerVisual() {
     if (p.t < a.windup) { const k = smooth(p.t / a.windup); sx = lerp(SWORD_IDLE.x, wind.x, k); sy = lerp(SWORD_IDLE.y, wind.y, k); lean = -0.12 * k; twist = -tw * k; shieldBack = k; }
     else if (p.t < a.windup + a.active) { const k = (p.t - a.windup) / a.active; sx = lerp(wind.x, end.x, k); sy = lerp(wind.y, end.y, k); lean = 0.2; twist = lerp(-tw, tw, k); shieldBack = 1; }
     else { const k = smooth((p.t - a.windup - a.active) / a.recovery); sx = lerp(end.x, SWORD_IDLE.x, k); sy = lerp(end.y, SWORD_IDLE.y, k); lean = 0.2 * (1 - k); twist = tw * (1 - k); shieldBack = 1 - k; }
+  } else if (p.state === 'crit') {
+    // Pull the sword back at the hip, then drive it straight in and hold.
+    const K = CONFIG.combat.crit, back = { x: -0.1, y: 0.3, z: -0.4, t: -0.5 }, out = { x: -0.05, y: 0.3, z: 0.55, t: 0.35 };
+    if (p.t < K.windup) { const k = smooth(p.t / K.windup); sx = lerp(SWORD_IDLE.x, back.x, k); sy = lerp(SWORD_IDLE.y, back.y, k); sz = back.z * k; twist = back.t * k; lean = -0.1 * k; shieldBack = k; }
+    else { const u = p.t - K.windup, k = Math.min(1, u / 0.08), r = smooth((u - 0.3) / Math.max(0.01, K.duration - K.windup - 0.3));
+      sx = lerp(lerp(back.x, out.x, k), SWORD_IDLE.x, r); sy = lerp(out.y, SWORD_IDLE.y, r); sz = lerp(lerp(back.z, out.z, k), 0, r);
+      twist = lerp(lerp(back.t, out.t, k), 0, r); lean = 0.3 * (1 - r); shieldBack = 1 - r; }
   } else if (p.state === 'stagger') {
-    lean = -0.35 * (1 - p.t / CONFIG.player.hitStagger);
+    lean = -(p.staggerDur > CONFIG.player.hitStagger ? 0.6 : 0.35) * (1 - p.t / p.staggerDur);
   } else if (p.state === 'dead') {
     fall = smooth(p.t / 0.6) * Math.PI / 2;
   } else if (p.state === 'drink') {
@@ -1376,11 +1493,20 @@ function updatePlayerVisual() {
   // Legs: stride while walking, tucked in for the roll and for sitting down at a fire.
   const step = Math.sin(p.walkT * 2.6) * 0.55 * stride;
   m.legs[0].rotation.x = step - 1.2 * tuck; m.legs[1].rotation.x = -step - 1.2 * tuck;
-  m.shieldArm.rotation.x = -step * 0.35 + 0.5 * shieldBack;
-  m.swordPivot.rotation.x = sx; m.swordPivot.rotation.y = sy;
+  // Shield: raised in front of the body while blocking; a blocked blow knocks it back, a parry swats outward.
+  p.blockK = lerp(p.blockK, p.blocking ? 1 : 0, 0.35);
+  const bk = p.blockK;
+  if (bk > 0.01 && p.state === 'move') { lean += 0.08 * bk - 0.12 * p.blockFlash * bk; sx = lerp(sx, -1.5, 0.5 * bk); }
+  m.shieldArm.rotation.x = lerp(-step * 0.35 + 0.5 * shieldBack, -1.15 + 0.35 * p.blockFlash - 0.25 * p.parryFlash, bk);
+  m.shieldArm.rotation.y = (-0.45 + 0.9 * p.parryFlash) * bk;
+  m.shield.rotation.set(1.15 * bk, lerp(-0.9, -Math.PI / 2, bk), 0);
+  m.swordPivot.rotation.x = sx; m.swordPivot.rotation.y = sy; m.swordPivot.position.z = m.swordBase.z + sz;
   // Invulnerability frames are shown as a ghostly body so the window is visible while tuning.
-  const glow = p.invulnerable ? 0x335577 : p.state === 'stagger' ? 0x661a10 : p.state === 'drink' && p.drinkDone ? 0x6a3a12 : 0x000000;
-  for (const mat of m.mats) { mat.opacity = p.invulnerable ? 0.35 : 1; mat.emissive.setHex(glow); }
+  const glow = p.invulnerable && p.state !== 'crit' ? 0x335577 : p.state === 'stagger' ? 0x661a10 : p.state === 'drink' && p.drinkDone ? 0x6a3a12 : 0x000000;
+  const ghost = p.invulnerable && p.state !== 'crit';
+  for (const mat of m.mats) { mat.opacity = ghost ? 0.35 : 1; mat.emissive.setHex(glow); }
+  // The parry window is shown as a pale glow on the shield so it is visible while tuning.
+  if (p.parryT > 0 || p.parryFlash > 0.05) for (const mat of m.shieldMats) mat.emissive.setHex(p.parryFlash > 0.05 ? 0xaaccee : 0x4a6a88);
 }
 
 /* ===== 7. DUMMIES ========================================================= */
@@ -1740,12 +1866,20 @@ function enemyStartAttack(e, name) {
 // Called from damageTarget for every hit the enemy survives.
 function onEnemyHit(e, crit, brokeNow) {
   const T = e.C;
+  if (e.broken && !brokeNow) return;   // a plain hit on a broken enemy changes nothing about the break
   if (enemyUnaware(e) || e.ai === 'notice') { enemyAlertAllies(e); if (e.ai !== 'notice') { e.ai = 'chase'; e.aiT = 0; } }
   if (brokeNow) { enemyCancelAttack(e); e.ai = 'chase'; return; }
   if (crit) { enemyCancelAttack(e); e.ai = 'flinch'; e.aiT = 0; e.flinchDur = CONFIG.combat.critRecover; e.cooldown = 0.4; return; }
   // Interrupts: never during the active frames, and never for types that are armored while attacking.
   const armored = e.ai === 'attack' && (T.armoredWhileAttacking || e.phase === 'active');
   if (T.flinchTime > 0 && !armored) { enemyCancelAttack(e); e.ai = 'flinch'; e.aiT = 0; e.flinchDur = T.flinchTime; e.cooldown = Math.min(e.cooldown, 0.4); }
+}
+
+// A parried enemy loses its attack and reels, even one that never flinches from hits.
+function onEnemyParried(e, brokeNow) {
+  enemyCancelAttack(e);
+  if (brokeNow) { e.ai = 'chase'; return; }
+  e.ai = 'flinch'; e.aiT = 0; e.flinchDur = CONFIG.player.block.parry.stunTime; e.cooldown = 0.4;
 }
 
 function updateEnemy(e, dt) {
@@ -1953,10 +2087,23 @@ function resolvePlayerSwing() {
   }
 }
 
-// A hit on a posture-broken target is a critical hit: multiplied damage, and it ends the break.
-function damageTarget(d, a, heavy) {
-  const C = d.C, F = CONFIG.feel, crit = d.broken;
-  const dmg = crit ? Math.round(a.damage * CONFIG.combat.critMultiplier) : a.damage;
+// Fill a target's posture; returns true if it breaks now. Shared by hits and parries.
+function addPosture(d, amount) {
+  const C = d.C;
+  d.posture = Math.min(C.posture.max, d.posture + amount);
+  d.postureDelay = C.posture.recoveryDelay;
+  if (d.posture < C.posture.max) return false;
+  d.broken = true; d.brokenT = C.posture.breakDuration; d.phase = 'idle'; d.phaseT = 0;
+  Hud.popup(TEXT.postureBroken, d.pos, d.labelHeight + 0.35, 'note'); Sfx.postureBreak();
+  return true;
+}
+
+// critStrike: the blow is the player's critical strike (CONFIG.combat.crit.trigger 'light'); it
+// ends the break. With trigger 'anyHit' every hit on a broken target is critical instead:
+// multiplied damage, and it ends the break.
+function damageTarget(d, a, heavy, critStrike) {
+  const C = d.C, F = CONFIG.feel, anyHit = CONFIG.combat.crit.trigger === 'anyHit', crit = anyHit ? d.broken : !!critStrike;
+  const dmg = crit && anyHit ? Math.round(a.damage * CONFIG.combat.critMultiplier) : a.damage;
   d.hp = Math.max(0, d.hp - dmg);
   d.flash = 1; d.wobbleV += heavy || crit ? 5 : 2.8;
   d.wobbleDir = angDiff(angleOf(d.pos.x - player.pos.x, d.pos.z - player.pos.z), d.rot);
@@ -1974,14 +2121,9 @@ function damageTarget(d, a, heavy) {
   let brokeNow = false;
   if (crit) {
     d.broken = false; d.brokenT = 0; d.posture = 0; d.postureDelay = 0; d.phase = 'idle'; d.phaseT = 0;
-  } else {
+  } else if (!d.broken) {
     // Posture fills with posture damage, breaks when full, then starts empty again.
-    d.posture = Math.min(C.posture.max, d.posture + a.postureDamage);
-    d.postureDelay = C.posture.recoveryDelay;
-    if (d.posture >= C.posture.max) {
-      d.broken = true; d.brokenT = C.posture.breakDuration; d.phase = 'idle'; d.phaseT = 0; brokeNow = true;
-      Hud.popup(TEXT.postureBroken, d.pos, d.labelHeight + 0.35, 'note'); Sfx.postureBreak();
-    }
+    brokeNow = addPosture(d, a.postureDamage);
   }
   if (d.kind === 'enemy') onEnemyHit(d, crit, brokeNow);
 }
@@ -1992,17 +2134,51 @@ function resolveSwingOnPlayer(src, S) {
   const p = player;
   if (p.state === 'dead') return true;
   if (!inFan(src.pos, src.rot, S.reach, S.arcDeg * DEG, p.pos, CONFIG.player.radius) || sightBlocked(src.pos, p.pos)) return false;
-  if (p.invulnerable) { Hud.popup(TEXT.evaded, p.pos, 2.2, 'note'); Sfx.evade(); return true; }
-  p.hp = Math.max(0, p.hp - S.damage);
-  Hud.popup('-' + S.damage, p.pos, 2.2, 'dmg hurt');
-  Sfx.hurt();
-  fx.hitStop = Math.max(fx.hitStop, CONFIG.feel.hitStopHurt); fx.shake = Math.max(fx.shake, CONFIG.feel.shakeHurt);
-  p.buffer = null;
-  if (p.hp <= 0) { setPlayerState('dead'); p.vel.set(0, 0, 0); Cam.release(); Sfx.death(); onPlayerDeath(src); return true; }
-  setPlayerState('stagger');
+  if (p.invulnerable) { if (p.state !== 'crit') { Hud.popup(TEXT.evaded, p.pos, 2.2, 'note'); Sfx.evade(); } return true; }
+  const B = CONFIG.player.block, F = CONFIG.feel;
   const dx = p.pos.x - src.pos.x, dz = p.pos.z - src.pos.z, dd = Math.hypot(dx, dz) || 1;
+  // The shield only covers blows that come from in front.
+  const shielded = p.blocking && Math.abs(angDiff(angleOf(-dx, -dz), p.rot)) <= B.arcDeg * DEG;
+  if (shielded && p.parryT > 0 && S.parryable !== false) { parrySwing(src); return true; }
+  let dmg = S.damage, guardBroken = false;
+  if (shielded) {
+    const cost = S.damage * B.staminaPerDamage;
+    guardBroken = p.stamina < cost;
+    p.stamina = Math.max(0, p.stamina - cost); p.staminaDelay = CONFIG.player.stamina.regenDelay;
+    dmg = Math.round(S.damage * (1 - B.damageReduction));
+    p.blockFlash = 1;
+  }
+  p.hp = Math.max(0, p.hp - dmg);
+  if (dmg > 0) Hud.popup('-' + dmg, p.pos, 2.2, 'dmg hurt');
+  if (p.hp <= 0) {
+    Sfx.hurt(); fx.hitStop = Math.max(fx.hitStop, F.hitStopHurt); fx.shake = Math.max(fx.shake, F.shakeHurt);
+    p.buffer = null; setPlayerState('dead'); p.vel.set(0, 0, 0); Cam.release(); Sfx.death(); onPlayerDeath(src); return true;
+  }
+  if (shielded && !guardBroken) {
+    // Held: the shield stays up, the blow only shoves the player back.
+    Sfx.block(); fx.hitStop = Math.max(fx.hitStop, F.hitStopBlock); fx.shake = Math.max(fx.shake, F.shakeBlock);
+    p.vel.set(dx / dd * B.pushback, 0, dz / dd * B.pushback);
+    return true;
+  }
+  if (guardBroken) { Hud.popup(TEXT.guardBroken, p.pos, 2.6, 'note'); Sfx.guardBreak(); p.staminaRefusedT = 0.6; } else Sfx.hurt();
+  fx.hitStop = Math.max(fx.hitStop, F.hitStopHurt); fx.shake = Math.max(fx.shake, F.shakeHurt);
+  p.buffer = null;
+  setPlayerState('stagger'); p.staggerDur = guardBroken ? B.guardBreakStagger : CONFIG.player.hitStagger;
   p.vel.set(dx / dd * 6, 0, dz / dd * 6);
   return true;
+}
+
+// A parried blow does nothing to the player. The attacker loses its attack, takes posture damage
+// and reels; if its posture breaks it is open for a critical strike.
+function parrySwing(src) {
+  const p = player, R = CONFIG.player.block.parry, F = CONFIG.feel;
+  p.parryT = 0; p.parryFlash = 1;
+  Hud.popup(TEXT.parried, p.pos, 2.4, 'parry'); Sfx.parry();
+  fx.hitStop = Math.max(fx.hitStop, F.hitStopParry); fx.shake = Math.max(fx.shake, F.shakeParry);
+  src.flash = 0.6; src.wobbleV += 4; src.wobbleDir = Math.PI;
+  const brokeNow = addPosture(src, R.postureDamage);
+  if (src.kind === 'enemy') onEnemyParried(src, brokeNow);
+  else { src.phase = 'idle'; src.phaseT = 0; }   // dummy: its pause is longer than any stun
 }
 
 /* ===== 10. CHECKPOINTS ==================================================== */
@@ -2276,7 +2452,7 @@ const Hud = (() => {
   let flaskKey = '', ashShown = 0;
   const pops = [];
   let showHelp = true;
-  const STATE_NAMES = { move: 'Bewegung', dodge: 'Rolle', attack: 'Angriff', stagger: 'Getroffen', dead: 'Gefallen', drink: 'Trinken', rest: 'Rast' };
+  const STATE_NAMES = { move: 'Bewegung', dodge: 'Rolle', attack: 'Angriff', crit: 'Kritischer Stoß', stagger: 'Getroffen', dead: 'Gefallen', drink: 'Trinken', rest: 'Rast' };
   const PHASE_NAMES = { windup: 'Ausholen', active: 'Treffer', recovery: 'Erholung' };
 
   function project(x, y, z) {
@@ -2334,6 +2510,7 @@ const Hud = (() => {
       if (p.state === 'attack') s += ` ${p.attackKind === 'heavy' ? 'schwer' : 'leicht'} · ${PHASE_NAMES[p.attackPhase] || ''}`;
       if (p.invulnerable) s += ' · unverwundbar';
       if (p.sprinting) s += ' · Sprint';
+      if (p.blocking) s += p.parryT > 0 ? ' · Schild · Parierfenster' : ' · Schild';
       stateText.textContent = s + (cam.lockTarget ? `\nZiel: ${cam.lockTarget.name}` : '');
     }
     for (const d of targets) {
