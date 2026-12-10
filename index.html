@@ -238,8 +238,9 @@ const CONFIG = {
     corpseTime: 3.0,       // the remains of a finally dead enemy lie this long, then sink away
     // (new) Skeletons fall apart into a bone pile when their health reaches 0.
     revive: {
-      times: 0,            // how often an enemy rises again; 0 = the first death is final
-      pileBreakable: false,// true: a blow on the waiting pile kills it for good
+      // Decided by Ralph: every skeleton rises once; a blow on the waiting pile prevents that.
+      times: 1,            // how often an enemy rises again; 0 = the first death is final
+      pileBreakable: true, // true: a blow on the waiting pile kills it for good
       collapseTime: 0.7,   // time to fall apart
       downTime: 4.0,       // time from the death blow until the pile starts to pull itself together
       riseTime: 1.0,       // time to stand up; visible and audible warning
